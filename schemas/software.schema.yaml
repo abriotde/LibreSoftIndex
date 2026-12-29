@@ -1,7 +1,7 @@
 # Software sheet schema (data/candidates, data/validated, data/rejected).
 # Checked by scripts/validators/schema.py with a small built-in validator that supports:
 # type (incl. "null" and "date"), enum, const, required, properties, additionalProperties,
-# items, minItems, uniqueItems, minLength, pattern.
+# items, minItems, uniqueItems, minLength, minimum, maximum, pattern.
 # The tag taxonomy is specified in L1-general/software_requirements_specification_part1.md
 # (LSI-GEN-F-006..009); unknown top-level keys are allowed (e.g. `path`).
 $schema: https://json-schema.org/draft/2020-12/schema
@@ -12,6 +12,7 @@ properties:
   login: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'}
   name: {type: string, minLength: 1}
   type: {const: software}
+  score: {type: integer, minimum: 0, maximum: 10}
   description:
     type: [string, 'null']
   website:
@@ -119,3 +120,19 @@ properties:
       notes:
         type: array
         items: {type: string}
+  metrics:
+    type: object
+    properties:
+      platform: {type: string}
+      stars: {type: integer, minimum: 0}
+      forks: {type: integer, minimum: 0}
+      pushed_at: {type: string}
+      created_at: {type: string}
+      topics:
+        type: array
+        items: {type: string}
+      language:
+        type: [string, 'null']
+  repository_kind:
+    enum: [software, not-software, unknown]
+  documentation: {type: boolean}

@@ -44,6 +44,11 @@ def check(value, schema, where="racine"):
         yield where, f"doit valoir {schema['const']!r}"
     if "enum" in schema and value not in schema["enum"]:
         yield where, f"valeur {value!r} hors de la liste autorisée"
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            yield where, f"{value} inférieur au minimum {schema['minimum']}"
+        if "maximum" in schema and value > schema["maximum"]:
+            yield where, f"{value} supérieur au maximum {schema['maximum']}"
     if isinstance(value, str):
         if len(value) < schema.get("minLength", 0):
             yield where, "chaîne vide"

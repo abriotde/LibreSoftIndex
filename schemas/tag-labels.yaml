@@ -1,0 +1,127 @@
+# French labels of the tag taxonomy, used by scripts/publish.py for the wiki page titles.
+# A label becomes part of a page title: no ":" and no "/" inside. `detail` is the long wording shown on the page.
+types:
+  desktop: {label: Bureau, detail: "Client lourd graphique (avec interface graphique)"}
+  web-app: {label: Application web}
+  cli: {label: Ligne de commande, detail: "Outil dans un terminal (CLI)"}
+  mobile: {label: Smartphone}
+  server: {label: Serveur}
+  embedded: {label: Embarqué}
+  os: {label: Système d'exploitation}
+  driver: {label: Driver}
+  firmware: {label: Firmware}
+  hardware: {label: Hardware, detail: "Matériel libre (open hardware)"}
+  library: {label: Bibliothèque ou framework}
+  plugin: {label: Extension ou plugin}
+categories:
+  games: {label: Jeux}
+  messaging: {label: Messagerie}
+  office: {label: Bureautique}
+  mapping: {label: Cartographie}
+  home-automation: {label: Domotique}
+  multimedia: {label: Multimédia, detail: "Audio, vidéo, image"}
+  development: {label: Développement}
+  security: {label: Sécurité et vie privée}
+  network: {label: Réseau et télécommunications}
+  system-administration: {label: Administration système et DevOps}
+  data-science: {label: "Données, science et IA"}
+  design: {label: "Graphisme, CAO et 3D"}
+  education: {label: Éducation}
+  health: {label: Santé}
+  business: {label: Gestion d'entreprise, detail: "ERP, CRM, comptabilité"}
+  web: {label: Web et navigateurs}
+  storage: {label: Stockage et synchronisation, detail: "Stockage, sauvegarde et synchronisation"}
+  utilities: {label: Utilitaires}
+subcategories:
+  games/puzzle: Puzzle
+  games/board: Jeux de plateau
+  games/card: Jeux de cartes
+  games/casual: Jeux occasionnels
+  games/strategy: Stratégie
+  games/action: Action
+  games/role-playing: Jeux de rôle
+  games/shooter: Jeux de tir
+  games/sport: Jeux de sport
+  games/platformer: Plateforme
+  games/word: Jeux de mots
+  games/party: Jeux d'ambiance
+  games/educational: Jeux éducatifs
+  games/visual-novel: Romans visuels
+  games/emulator: Émulateurs
+  games/game-helper: Aides de jeu
+  messaging/email: Courriel
+  messaging/chat: Messagerie instantanée
+  messaging/voice-video: Voix et visioconférence
+  messaging/phone-sms: Téléphonie et SMS
+  messaging/forum: Forums
+  messaging/social-network: Réseaux sociaux
+  office/notes: Prise de notes
+  office/calendar: Agenda et calendrier
+  office/tasks: Tâches
+  office/text-editor: Éditeurs de texte
+  office/writing: Écriture
+  office/ebook-reader: Livres numériques
+  office/contacts: Contacts
+  office/project-management: Gestion de projet
+  mapping/navigation: Navigation
+  mapping/public-transport: Transports en commun
+  mapping/location-sharing: Suivi et partage de position
+  mapping/gis: Systèmes d'information géographique
+  multimedia/media-player: Lecteurs multimédias
+  multimedia/streaming: Streaming
+  multimedia/camera: Appareil photo
+  multimedia/gallery: Galeries
+  multimedia/podcast: Podcasts
+  multimedia/radio: Radio
+  multimedia/audiobook: Livres audio
+  multimedia/recorder: Enregistreurs
+  multimedia/music-tools: Outils pour musiciens
+  multimedia/lyrics: Paroles
+  multimedia/ambient-sound: Sons d'ambiance
+  development/ide-editor: IDE et éditeurs de code
+  development/version-control: Gestion de versions
+  development/ci-testing: Tests et intégration continue
+  development/programming-language: Langages de programmation
+  development/web-framework: Frameworks web
+  security/password-manager: Gestionnaires de mots de passe
+  security/vpn-proxy: VPN et proxys
+  security/firewall: Pare-feu
+  security/encryption: Chiffrement
+  network/connectivity: Connectivité
+  network/analyzer: Analyse réseau
+  network/dns: DNS
+  network/remote-access: Accès à distance
+  network/api-networking: API et réseau
+  system-administration/app-manager: Gestion d'applications
+  system-administration/virtualization: Virtualisation et conteneurs
+  system-administration/configuration-management: Gestion de configuration
+  system-administration/monitoring: Supervision et journalisation
+  data-science/ai-chat: Assistants IA
+  data-science/ocr: Reconnaissance de caractères (OCR)
+  data-science/speech-recognition: Reconnaissance vocale
+  data-science/text-to-speech: Synthèse vocale
+  data-science/database: Bases de données
+  data-science/science: Science
+  design/drawing: Dessin
+  design/graphics: Graphisme
+  design/wallpaper: Fonds d'écran
+  design/icon-pack: Packs d'icônes
+  design/theming: Thèmes
+  education/e-learning: Formation en ligne
+  health/fitness: Sport et forme
+  health/health-tracking: Suivi de santé
+  health/medication: Médicaments
+  health/mental-health: Santé mentale et méditation
+  health/diet: Alimentation
+  business/finance: Finances
+  business/wallet: Portefeuilles
+  business/market: Marchés et cours
+  business/inventory: Inventaire
+  web/browser: Navigateurs
+  web/bookmark: Marque-pages
+  web/cms: Gestion de contenu (CMS)
+  web/web-server: Serveurs web
+  storage/cloud-sync: Synchronisation et stockage en ligne
+  storage/file-manager: Gestionnaires de fichiers
+  storage/file-transfer: Transfert de fichiers
+  storage/backup: Sauvegarde

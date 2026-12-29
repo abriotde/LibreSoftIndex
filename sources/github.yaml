@@ -1,0 +1,18 @@
+catalog: GitHub
+url: https://github.com/
+description: Plateforme d'hébergement de dépôts de code, interrogée par l'API de recherche (https://api.github.com/search/repositories).
+language: multilingual
+scope: Tout type de dépôt : très peu sont des logiciels utilisables ; un filtrage est indispensable.
+access: API REST (10 requêtes de recherche par minute sans jeton, 30 avec GITHUB_TOKEN ; 1000 résultats au plus par requête)
+license_filter_required: true
+curated: false
+filters:
+  - dépôt non fork, non archivé, non miroir, non modèle
+  - modifié il y a moins de 30 jours
+  - au moins 3 étoiles
+  - licence détectée par GitHub et reconnue open source
+  - dépôts manifestement hors logiciel écartés (awesome-lists, dotfiles, cours, tutoriels...)
+  - documentation et nature « logiciel » à confirmer par l'agent repo-checker (scripts/check_repos.py)
+score: selon les étoiles (2 à 9 ; 10 est réservé aux catalogues déjà filtrés)
+notes:
+  - Autres forges prévues avec le même principe : GitLab, Gitea, Forgejo, Bitbucket.

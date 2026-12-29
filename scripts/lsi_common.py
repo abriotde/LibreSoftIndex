@@ -15,7 +15,7 @@ import re
 import sys
 import time
 import unicodedata
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -220,10 +220,49 @@ def source_entry(catalog, url):
     return {"catalog": catalog, "url": url, "accessed": today()}
 
 
+# --------------------------------------------------------------------------- score
+
+# Catalogs that already curate their entries: a sheet found there is trusted (score 10).
+CURATED_CATALOGS = {"Framalibre", "AlternativeTo", "Open Hub", "Wikidata", "SILL", "F-Droid"}
+CURATED_SCORE = 10
+# GitHub-only sheets: the score depends mainly on the number of stars (maximum 9, 10 is for curated catalogs).
+STAR_POINTS = [(10000, 9), (3000, 8), (1000, 7), (300, 6), (100, 5), (30, 4), (10, 3), (3, 2)]
+
+
+def stars_score(stars, pushed_days=None, documented=None):
+    """Score 0-9 of a repository: stars first, minus 1 if idle for over 30 days, plus 1 if documented."""
+    points = next((p for threshold, p in STAR_POINTS if (stars or 0) >= threshold), 0)
+    if not points:
+        return 0
+    if pushed_days is not None and pushed_days > 30:
+        points -= 1
+    if documented:
+        points += 1
+    return max(0, min(9, points))
+
+
+def sheet_score(sheet):
+    """Score of a sheet from its sources (curated catalog: 10) or its repository metrics; None if unknown."""
+    if any(s.get("catalog") in CURATED_CATALOGS for s in sheet.get("sources") or [] if isinstance(s, dict)):
+        return CURATED_SCORE
+    metrics = sheet.get("metrics") or {}
+    if metrics.get("stars") is None:
+        return None
+    pushed_days = None
+    if metrics.get("pushed_at"):
+        try:
+            pushed = datetime.fromisoformat(str(metrics["pushed_at"]).replace("Z", "+00:00"))
+            pushed_days = (datetime.now(timezone.utc) - pushed).days
+        except ValueError:
+            pass
+    return stars_score(metrics["stars"], pushed_days, sheet.get("documentation"))
+
+
 def build_sheet(name, source_catalog, source_url, *, description=None, website=None, repository=None,
                 spdx=None, osi_approved=None, license_name=None, platforms=(), domains=(),
                 types=(), categories=(), subcategories=(), organizations=(), authors=(), alternatives=(),
-                version=None, links=None, extra_sources=(), confidence="medium", notes=()):
+                version=None, links=None, extra_sources=(), confidence="medium", notes=(),
+                score=None, metrics=None, repository_kind=None, documentation=None):
     """Build a software sheet. `source_url` is the complete URL of the catalog entry."""
     types = [t for t in dict.fromkeys(types) if t in ALLOWED_TYPES]
     categories = [c for c in dict.fromkeys(categories) if c in ALLOWED_CATEGORIES]
@@ -260,6 +299,7 @@ def build_sheet(name, source_catalog, source_url, *, description=None, website=N
         "login": make_login(name),
         "name": name,
         "type": "software",
+        "score": score,
         "description": clean(description),
         "website": clean(website),
         "repository": clean(repository),
@@ -272,19 +312,41 @@ def build_sheet(name, source_catalog, source_url, *, description=None, website=N
         "relations": {"alternatives": list(dict.fromkeys(alternatives)), "forks": [], "dependencies": []},
         "version": clean(version),
         "links": links or {},
+        "metrics": metrics or {},
+        "repository_kind": repository_kind,
+        "documentation": documentation,
         "sources": sources,
         "review": {"status": "pending", "confidence": confidence, "notes": notes},
     }
+    if sheet["score"] is None:
+        sheet["score"] = sheet_score(sheet)
     # drop empty optional keys (the tags block and relations are always kept)
-    for key in ("description", "website", "repository", "platforms", "domains", "organizations",
-                "authors", "version", "links"):
-        if not sheet[key]:
+    for key in ("score", "description", "website", "repository", "platforms", "domains", "organizations",
+                "authors", "version", "links", "metrics", "repository_kind", "documentation"):
+        if sheet[key] in (None, "", [], {}):
             del sheet[key]
     return sheet
 
 
 def _norm_url(url):
     return re.sub(r"^https?://(www\.)?", "", (url or "").lower()).rstrip("/")
+
+
+def known_repositories(directory):
+    """Normalized repository URL -> file name, for the sheets already in `directory`."""
+    try:
+        loader = yaml.CSafeLoader
+    except AttributeError:
+        loader = yaml.SafeLoader
+    known = {}
+    for path in Path(directory).glob("*.yaml"):
+        try:
+            data = yaml.load(path.read_text(encoding="utf-8"), Loader=loader)
+        except (yaml.YAMLError, OSError):
+            continue
+        if isinstance(data, dict) and data.get("repository"):
+            known[_norm_url(data["repository"]).removesuffix(".git")] = path.name
+    return known
 
 
 def same_software(a, b):
@@ -306,6 +368,8 @@ def merge_sheets(old, new):
             merged["sources"] = merged.get("sources", []) + [s for s in value if _norm_url(s["url"]) not in seen]
         elif key == "review":
             continue
+        elif key == "score":
+            merged["score"] = max(merged.get("score") or 0, value or 0)
         elif isinstance(value, dict):
             sub = dict(merged.get(key) or {})
             for k, v in value.items():

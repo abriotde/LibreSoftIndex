@@ -82,6 +82,17 @@ def validate(path, data, ctx):
             issues.append(Issue(path, ERROR, "semantic.subcategory-parent",
                                 f"sous-tag {sub} : sa catégorie « {sub.split('/')[0]} » est absente de tags.category"))
 
+    if data.get("score") is None:
+        issues.append(Issue(path, WARNING, "semantic.no-score", "note (score) absente : lancer score.py"))
+    if data.get("repository_kind") == "not-software":
+        issues.append(Issue(path, ERROR, "semantic.not-software",
+                            "le dépôt n'est pas un logiciel (repository_kind: not-software) : à déplacer dans data/rejected/"))
+    elif data.get("repository_kind") == "unknown":
+        issues.append(Issue(path, WARNING, "semantic.kind-unknown",
+                            "nature du dépôt non vérifiée (repository_kind: unknown) : lancer check_repos.py"))
+    if data.get("documentation") is False:
+        issues.append(Issue(path, WARNING, "semantic.no-documentation", "dépôt sans documentation (documentation: false)"))
+
     review = data.get("review") if isinstance(data.get("review"), dict) else {}
     if strict and review.get("status") == "pending":
         issues.append(Issue(path, WARNING, "semantic.pending", "profil validated : review.status est encore pending"))

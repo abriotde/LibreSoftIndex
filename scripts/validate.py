@@ -34,8 +34,8 @@ from validators import references, schema, semantic, sources, yaml_syntax
 from validators.semantic import EXPECTED_FIELDS, get, is_url
 
 VALIDATORS = {"schema": schema, "semantic": semantic, "sources": sources, "references": references}
-KEY_ORDER = ["login", "name", "type", "description", "website", "repository", "license", "platforms", "domains",
-             "tags", "organizations", "authors", "relations", "version", "links", "sources", "review"]
+KEY_ORDER = ["login", "name", "type", "score", "description", "website", "repository", "license", "platforms", "domains",
+             "tags", "organizations", "authors", "relations", "version", "links", "metrics", "repository_kind", "documentation", "sources", "review"]
 # review.notes written by the collector scripts for a value that has just been completed
 RESOLVED_NOTES = {"tags.type": "tags.type manquant", "tags.category": "tags.category manquant",
                   "license.spdx": "licence absente de la source", "repository": "dépôt de code absent de la source"}

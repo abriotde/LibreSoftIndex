@@ -72,7 +72,7 @@ def validate(path, data, ctx):
     if repository and _norm_url(repository) not in seen:
         issues.append(Issue(path, WARNING, "sources.repository-not-cited",
                             f"le dépôt {repository} n'est pas cité dans sources"))
-    if all(repo_catalog(str(s.get("url"))) != "Repository" for s in sources if isinstance(s, dict) and s.get("url")):
+    if not data.get("metrics") and all(repo_catalog(str(s.get("url"))) != "Repository" for s in sources if isinstance(s, dict) and s.get("url")):
         issues.append(Issue(path, WARNING, "sources.no-catalog-entry",
                             "toutes les sources sont des dépôts de code : aucune entrée de catalogue citée"))
 

@@ -67,9 +67,9 @@ def build_prompt(sheet, missing):
     ])
 
 
-def run_agent(prompt, title, model, timeout):
+def run_agent(prompt, title, model, timeout, agent=AGENT):
     """Run `opencode run` and return the agent's answer text; raise RuntimeError on failure."""
-    command = ["opencode", "run", "--agent", AGENT, "--format", "json", "--auto", "--archived", "--title", title]
+    command = ["opencode", "run", "--agent", agent, "--format", "json", "--auto", "--archived", "--title", title]
     if model:
         command += ["--model", model]
     command.append(prompt)

@@ -38,7 +38,7 @@ LibreSoft Index is an open, collaborative, independent, international index of o
 |---|---|
 | Candidate | A software entry harvested from a catalog, stored as YAML with status: discovered. |
 | Catalog | An external public catalog of open-source software (Framalibre, Alternativeto, OpenHub, Wikidata, SILL, F-Droid). |
-| Software sheet | The enriched YAML description of a software: identity, license, platforms, domains, tags, organizations, authors, relations, links, sources and review status (including review.notes listing missing or uncertain fields). |
+| Software sheet | The enriched YAML description of a software: identity, license, platforms, score, domains, tags, organizations, authors, relations, links, repository metrics (`metrics`), `repository_kind`, `documentation`, sources and review status (including review.notes listing missing or uncertain fields). |
 | Open-source software | Software distributed under a license recognized as open source (OSI-approved), verified against its actual repository. |
 | Deduplication | Matching candidates that designate the same software across catalogs so it is enriched once. |
 | Validated / rejected | Review outcomes for a candidate sheet: accepted into data/validated/ or refused into data/rejected/. |

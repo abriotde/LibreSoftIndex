@@ -5,6 +5,23 @@
         "./skills"
     ],
     "agents": {
+        "repo-checker": {
+            "description": "Judges whether a code repository is a software and documented (launched by scripts/check_repos.py)",
+            "mode": "primary",
+            "system": "{file:./agents/repo-checker.md}",
+            "permissions": [
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "shell", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "*", "effect": "deny" },
+                { "action": "read", "resource": "*", "effect": "deny" },
+                { "action": "glob", "resource": "*", "effect": "deny" },
+                { "action": "grep", "resource": "*", "effect": "deny" },
+                { "action": "execute", "resource": "*", "effect": "deny" },
+                { "action": "external_directory", "resource": "*", "effect": "deny" },
+                { "action": "websearch", "resource": "*", "effect": "allow" },
+                { "action": "webfetch", "resource": "*", "effect": "allow" }
+            ]
+        },
         "enricher": {
             "description": "Completes the missing fields of a LibreSoft Index sheet from web search (launched by scripts/enrich.py)",
             "mode": "primary",
