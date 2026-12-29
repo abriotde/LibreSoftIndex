@@ -2,20 +2,17 @@
 
 # Présentation
 
-**LibreSoft Index** a pour ambition de référencer les logiciels open source existants, quels que soient leur origine et leur domaine d'application, et de les organiser selon une classification permettant d'identifier facilement les solutions disponibles et leurs alternatives.
+[LibreSoft Index](https://libresoftindex.miraheze.org/wiki/Accueil) a pour ambition de référencer les logiciels open source existants, quels que soient leur origine et leur domaine d'application, et de les organiser selon une classification permettant d'identifier facilement les solutions disponibles et leurs alternatives.
 
 L'objectif est notamment de limiter la multiplication de projets faisant double emploi, souvent créée par un manque de visibilité sur les solutions déjà existantes. La promotion et la visibilité des logiciels de niche ont toujours été difficiles à obtenir. L'essor de l'intelligence artificielle, en facilitant considérablement la création de nouveaux logiciels, accentue encore ce phénomène et rend plus difficile la visibilité des projets existants.
 
 Le périmètre de LibreSoft Index couvre l'ensemble des logiciels open source, indépendamment de leur licence (parmi les licences reconnues comme open source) ou de leur domaine d'application (professionnel ou personnel, serveur, client lourd, client léger, système d'exploitation, driver, firmware... ). Une ouverture est laissé au projet open-hardware.
 
 
-
 An open, collaborative index of open source software, projects, organizations and their relationships.
 (Open Source) (Community-driven) (Independent) (International)
 
 Cela laisse la porte ouverte à une encyclopédie, un catalogue, un moteur de recherche, une API ou une cartographie des logiciels.
-
-
 
 
 # Agents
@@ -41,31 +38,38 @@ candidates:
 
 Pour chaque candidat, l'agent recherche les informations détaillées, vérifie les sources, puis produit une fiche YAML.
 
+Chaque fiche doit comporter des tags sur deux axes obligatoires, avec au moins une valeur chacun :
+
+- `tags.type` : bureau (client lourd avec GUI), application web, CLI, smartphone, serveur, embarqué, système d'exploitation, driver, firmware, hardware, bibliothèque/framework, extension/plugin ;
+- `tags.category` : jeux, messagerie, bureautique, cartographie, domotique, multimédia, développement, sécurité, réseau, administration système, données/science/IA, graphisme/CAO, éducation, santé, gestion d'entreprise, web, stockage.
+
+Les identifiants exacts et les libellés sont dans `L1-general/software_requirements_specification_part1.md` (« Tag taxonomy ») ; le contrôle est porté par `schemas/software.schema.yaml`.
+
 Cela évite de refaire une recherche complète pour chaque catalogue et permet de dédupliquer les logiciels avant d'engager du temps de recherche.
 
 
 # Architecture
 
-libresoftindex-collector/
-├── AGENTS.md
-├── schemas/
-│   └── software.schema.yaml
-├── sources/
-│   ├── framalibre.yaml
-│   ├── alternativeto.yaml
-│   ├── openhub.yaml
-│   ├── wikidata.yaml
-│   └── sill.yaml
-├── skills/
-│   └── collect-software/
-│       └── SKILL.md
-├── data/
-│   ├── candidates/
-│   ├── validated/
-│   └── rejected/
-├── scripts/
-│   ├── discover.py
-│   ├── validate.py
-│   ├── deduplicate.py
-│   └── publish.py
-└── README.md
+
+
+# Scripts de collecte par source
+
+Chaque catalogue a son script `scripts/source_<catalogue>.py` qui crée les fiches YAML dans `data/candidates/` (une fiche par logiciel, `sources:` avec l'URL complète de l'entrée du catalogue). Une fiche déjà présente pour le même logiciel (même dépôt, même site ou même URL de catalogue) est complétée, jamais écrasée.
+
+```
+python3 scripts/source_fdroid.py --limit 20 --dry-run     # aperçu sans écriture
+python3 scripts/source_fdroid.py                          # toutes les fiches
+```
+
+Options communes : `--limit N`, `--out DOSSIER`, `--dry-run`.
+
+| Script | Accès | État |
+|---|---|---|
+| `source_fdroid.py` | index F-Droid (`index-v2.json`) | testé |
+| `source_sill.py` | `https://code.gouv.fr/sill/api/sill.json` | testé |
+| `source_framalibre.py` | sitemap + pages des notices | testé (`--delay` entre pages) |
+| `source_wikidata.py` | SPARQL | testé (lent : plusieurs dizaines de secondes par page) |
+| `source_openhub.py` | API XML, clé `OPENHUB_API_KEY` | non testé : accès bloqué sans clé |
+| `source_alternativeto.py` | pages, liste de `--slug` fournie | non testé : accès bloqué (anti-bot) |
+
+Les champs inconnus restent vides et sont listés dans `review.notes`. Les scripts ne contournent aucune protection anti-bot.

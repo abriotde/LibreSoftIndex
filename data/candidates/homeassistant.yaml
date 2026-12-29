@@ -17,7 +17,11 @@ domains:
   - Domotique
   - Automatisation
 tags:
-  - 
+  type:
+    - server
+    - web-app
+  category:
+    - home-automation
 path: /Home-automation
 organizations:
   - name: Open Home Foundation
@@ -26,8 +30,8 @@ relations:
   forks: []
   dependencies: []
 sources:
-  - catalog: Framalibre
-    url: https://framalibre.org/
+  - catalog: F-Droid
+    url: https://f-droid.org/fr/packages/io.homeassistant.companion.android.minimal/
     accessed: 2026-12-21
   - catalog: GitHub
     url: https://github.com/home-assistant/core

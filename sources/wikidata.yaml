@@ -1,0 +1,11 @@
+catalog: Wikidata
+url: https://www.wikidata.org/
+description: Base de connaissances libre et structurée de la fondation Wikimedia.
+language: multilingual
+scope: Tout type d'entité ; filtrer les éléments de type logiciel.
+access: SPARQL (https://query.wikidata.org/)
+data_license: CC0-1.0
+license_filter_required: true
+notes:
+  - Propriétés utiles : P31 (nature), P275 (licence), P856 (site officiel), P1324 (dépôt de code), P178 (développeur).
+  - Les entrées propriétaires sont présentes ; filtrer sur P275.

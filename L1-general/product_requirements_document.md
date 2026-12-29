@@ -25,7 +25,7 @@ origin: reverse-engineered
 |---|---|
 | Contributor / community member | Identifies candidates, completes enrichment sheets, and flags missing or contradictory information. |
 | End user / consultant | Searches the index to find open-source solutions and their alternatives. |
-| Catalog (Framalibre, Alternativeto, OpenHub, Wikidata, SILL) | External public source of candidate software and metadata harvested by the collector. |
+| Catalog (Framalibre, Alternativeto, OpenHub, Wikidata, SILL, F-Droid) | External public source of candidate software and metadata harvested by the collector. |
 | Collector agent | Runs discovery (step A) and enrichment (step B) for each candidate, per skills/libresoftindex-collector/SKILL.md. |
 | Software publisher / organization | Publishes open-source software; may be referenced as an organization, with relations to other software (forks, dependencies, alternatives). |
 
@@ -60,6 +60,9 @@ Out of scope:
 |---|---|---|
 | LSI-GEN-F-004 | Candidates are deduplicated across catalogs before enrichment, so each software is researched once. | README (agents, step B) |
 | LSI-GEN-F-005 | Every validated sheet cites its sources and states the software's license and its open-source recognition. | README scope; collector skill steps 4-5 |
+| LSI-GEN-F-006 | Every software sheet carries `tags.type` with at least one value from the controlled type list (see SRS part 1, "Tag taxonomy"). | User decision |
+| LSI-GEN-F-007 | Every software sheet carries `tags.category` with at least one value from the controlled category list (see SRS part 1, "Tag taxonomy"). | User decision |
+| LSI-GEN-F-008 | A sheet missing either a type or a category tag is invalid and cannot leave data/candidates/. | User decision |
 
 
 ## Global constraints
@@ -75,10 +78,10 @@ Out of scope:
 
 ## Implementation environment (C-001: language recorded here only)
 
-- Language: Python (collector scripts discover.py, validate.py, deduplicate.py, publish.py named in the README architecture).
+- Language: Python (collector scripts source_*.py, lsi_common.py, discover.py, validate.py, deduplicate.py, publish.py named in the README architecture).
 - Data format: YAML for candidate lists and software sheets.
 - Sheet schema: schemas/software.schema.yaml (currently empty, to be defined).
 - Storage: data/candidates/, data/validated/, data/rejected/.
-- Catalog declarations: sources/*.yaml (Framalibre, Alternativeto, OpenHub, Wikidata, SILL).
+- Catalog declarations: sources/*.yaml (Framalibre, Alternativeto, OpenHub, Wikidata, SILL, F-Droid).
 
 The build/test configuration (open-specification-framework.yaml) does not exist yet; paths, commands and targets belong there, not in this specification (method section 4.5).

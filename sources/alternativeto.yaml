@@ -1,0 +1,10 @@
+catalog: AlternativeTo
+url: https://alternativeto.net/
+description: Annuaire communautaire d'alternatives logicielles, avec filtre par licence et par plateforme.
+language: en
+scope: Logiciels libres et propriétaires mélangés.
+access: web
+license_filter_required: true
+notes:
+  - Ne retenir que les entrées marquées open source, puis vérifier la licence réelle sur le dépôt.
+  - Utile pour alimenter relations.alternatives.

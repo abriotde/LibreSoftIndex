@@ -14,7 +14,7 @@ This document refines LSI-GEN-001 (PRD) and covers the SRS introduction and over
 
 ## Product perspective and operating context
 
-LibreSoft Index is an open, collaborative, independent, international index of open-source software, projects, organizations and their relationships. Collector agents harvest candidate software from public external catalogs (Framalibre, Alternativeto, OpenHub, Wikidata, SILL) listed in sources/*.yaml, then enrich each candidate against official sites and repositories. Outputs are YAML files: candidates in data/candidates/ (status: discovered), accepted sheets in data/validated/, rejected sheets in data/rejected/. The software sheet format is defined by schemas/software.schema.yaml. No user interface or fixed delivery form (encyclopedia, catalog, search engine, API, mapping) is committed yet; the README leaves it open.
+LibreSoft Index is an open, collaborative, independent, international index of open-source software, projects, organizations and their relationships. Collector agents harvest candidate software from public external catalogs (Framalibre, Alternativeto, OpenHub, Wikidata, SILL, F-Droid) listed in sources/*.yaml, then enrich each candidate against official sites and repositories. Outputs are YAML files: candidates in data/candidates/ (status: discovered), accepted sheets in data/validated/, rejected sheets in data/rejected/. The software sheet format is defined by schemas/software.schema.yaml. No user interface or fixed delivery form (encyclopedia, catalog, search engine, API, mapping) is committed yet; the README leaves it open.
 
 
 ## User characteristics
@@ -37,17 +37,68 @@ LibreSoft Index is an open, collaborative, independent, international index of o
 | Term | Definition |
 |---|---|
 | Candidate | A software entry harvested from a catalog, stored as YAML with status: discovered. |
-| Catalog | An external public catalog of open-source software (Framalibre, Alternativeto, OpenHub, Wikidata, SILL). |
-| Software sheet | The enriched YAML description of a software: identity, license, platforms, domains, organizations, relations, sources and review status. |
+| Catalog | An external public catalog of open-source software (Framalibre, Alternativeto, OpenHub, Wikidata, SILL, F-Droid). |
+| Software sheet | The enriched YAML description of a software: identity, license, platforms, domains, tags, organizations, authors, relations, links, sources and review status (including review.notes listing missing or uncertain fields). |
 | Open-source software | Software distributed under a license recognized as open source (OSI-approved), verified against its actual repository. |
 | Deduplication | Matching candidates that designate the same software across catalogs so it is enriched once. |
 | Validated / rejected | Review outcomes for a candidate sheet: accepted into data/validated/ or refused into data/rejected/. |
 
+
+## Tag taxonomy
+
+Each software sheet has a `tags` block with two mandatory axes (LSI-GEN-F-006, F-007, F-008). Each axis takes one or more values; the value stored in the sheet is the identifier, not the label. The lists are controlled: a new value is added here and in schemas/software.schema.yaml first, never invented in a sheet.
+
+```yaml
+tags:
+  type: [desktop]        # at least one
+  category: [games]      # at least one
+```
+
+### Type (what form the software takes)
+
+| Identifier | Label |
+|---|---|
+| desktop | Bureau : client lourd graphique (avec GUI) |
+| web-app | Application web |
+| cli | Outil dans un terminal (CLI) |
+| mobile | Smartphone |
+| server | Serveur |
+| embedded | Embarqué |
+| os | Système d'exploitation |
+| driver | Driver |
+| firmware | Firmware |
+| hardware | Hardware (open-hardware, announced extension) |
+| library | Bibliothèque / framework (added) |
+| plugin | Extension / plugin (added) |
+
+### Category (what the software is used for)
+
+| Identifier | Label |
+|---|---|
+| games | Jeux |
+| messaging | Messagerie |
+| office | Bureautique |
+| mapping | Cartographie |
+| home-automation | Domotique |
+| multimedia | Multimédia (audio, vidéo, image) (added) |
+| development | Développement (added) |
+| security | Sécurité et vie privée (added) |
+| network | Réseau et télécommunications (added) |
+| system-administration | Administration système et DevOps (added) |
+| data-science | Données, science et IA (added) |
+| design | Graphisme, CAO et 3D (added) |
+| education | Éducation (added) |
+| health | Santé (added) |
+| business | Gestion d'entreprise (ERP, CRM, comptabilité) (added) |
+| web | Web et navigateurs (added) |
+| storage | Stockage, sauvegarde et synchronisation (added) |
+
+A software may combine several values (for example Home Assistant: type `server` and `web-app`, category `home-automation`).
 
 ## References
 
 - README.md — LibreSoft Index presentation, agent steps (discovery, enrichment) and architecture.
 - Open Specification Framework — specification method v0.0.2 (OpenSoftwareDefinition): levels L1-L6, standard document structure (section 3.7).
 - Open Source Initiative (OSI) — licenses recognized as open source.
-- Source catalogs: Framalibre, Alternativeto, OpenHub, Wikidata, SILL (sources/*.yaml).
+- Source catalogs: Framalibre, Alternativeto, OpenHub, Wikidata, SILL, F-Droid (sources/*.yaml).
 - skills/libresoftindex-collector/SKILL.md — collector mission: enrichment steps, review, never invent information.

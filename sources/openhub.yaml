@@ -1,0 +1,10 @@
+catalog: Open Hub
+url: https://openhub.net/
+description: Annuaire de projets open source avec analyse du code, des licences et des contributeurs.
+language: en
+scope: Projets open source.
+access: web
+license_filter_required: false
+notes:
+  - Les licences affichées sont détectées automatiquement ; les vérifier sur le dépôt.
+  - Les données peuvent être en retard sur l'état réel du projet.

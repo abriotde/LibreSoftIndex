@@ -1,0 +1,11 @@
+catalog: F-Droid
+url: https://f-droid.org/fr/
+description: Dépôt d'applications Android libres, avec compilation des applications à partir de leur code source.
+language: multilingual
+scope: Applications Android libres uniquement (type mobile).
+access: web
+license_filter_required: false
+notes:
+  - Toutes les entrées sont du type mobile ; renseigner tags.type en conséquence et déterminer tags.category.
+  - Chaque fiche renvoie vers le dépôt de code ; vérifier la licence réelle sur le dépôt.
+  - Certaines applications portent des anti-fonctionnalités (publicité, services non libres) ; les signaler.

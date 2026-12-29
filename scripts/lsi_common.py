@@ -1,0 +1,371 @@
+"""Shared helpers for the source_*.py scripts.
+
+Each source script turns the entries of one catalog into software sheets
+(see schemas/software.schema.yaml) written to data/candidates/<login>.yaml.
+Rules shared by all scripts:
+  - never invent information: an unknown field is left empty and reported
+    in review.notes;
+  - `sources:` always holds the complete URL of the entry in the catalog;
+  - a sheet already on disk for the same software is merged, not replaced.
+"""
+
+import argparse
+import re
+import sys
+import time
+import unicodedata
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlparse
+
+import requests
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+CANDIDATES_DIR = ROOT / "data" / "candidates"
+CACHE_DIR = ROOT / "scripts" / ".cache"
+SCHEMA_FILE = ROOT / "schemas" / "software.schema.yaml"
+USER_AGENT = "LibreSoftIndex-collector/0.1 (open-source software index)"
+
+# SPDX identifiers of OSI-approved licenses (subset covering the common cases).
+# An identifier outside this set gives osi_approved: null (to verify), never false.
+OSI_SPDX = {
+    "0BSD", "AFL-3.0", "AGPL-3.0-only", "AGPL-3.0-or-later", "Apache-1.1", "Apache-2.0",
+    "APSL-2.0", "Artistic-2.0", "BSD-1-Clause", "BSD-2-Clause", "BSD-3-Clause", "BSL-1.0",
+    "CAL-1.0", "CDDL-1.0", "CECILL-2.1", "CPAL-1.0", "ECL-2.0", "EPL-1.0", "EPL-2.0",
+    "EUPL-1.1", "EUPL-1.2", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-only",
+    "GPL-3.0-or-later", "ISC", "LGPL-2.0-only", "LGPL-2.0-or-later", "LGPL-2.1-only",
+    "LGPL-2.1-or-later", "LGPL-3.0-only", "LGPL-3.0-or-later", "MIT", "MIT-0", "MPL-1.1",
+    "MPL-2.0", "MS-PL", "MS-RL", "NCSA", "OFL-1.1", "OSL-3.0", "PostgreSQL", "Python-2.0",
+    "QPL-1.0", "Unlicense", "UPL-1.0", "Zlib", "ZPL-2.1",
+}
+# Deprecated SPDX identifiers still found in catalogs.
+SPDX_ALIASES = {
+    "GPL-2.0": "GPL-2.0-only", "GPL-2.0+": "GPL-2.0-or-later",
+    "GPL-3.0": "GPL-3.0-only", "GPL-3.0+": "GPL-3.0-or-later",
+    "LGPL-2.0": "LGPL-2.0-only", "LGPL-2.0+": "LGPL-2.0-or-later",
+    "LGPL-2.1": "LGPL-2.1-only", "LGPL-2.1+": "LGPL-2.1-or-later",
+    "LGPL-3.0": "LGPL-3.0-only", "LGPL-3.0+": "LGPL-3.0-or-later",
+    "AGPL-3.0": "AGPL-3.0-only", "AGPL-3.0+": "AGPL-3.0-or-later",
+}
+NON_FREE_MARKERS = ("NonFree", "Proprietary", "LicenseRef-proprietary")
+
+# Keywords (lower case, matched as substrings of tags/categories given by a catalog)
+# -> category identifier of the taxonomy.
+CATEGORY_KEYWORDS = {
+    "games": ("jeu", "jeux", "game", "gaming", "emulator", "émulateur"),
+    "messaging": ("messag", "chat", "email", "e-mail", "courriel", "mail", "sms", "visioconf", "voip", "irc", "xmpp", "matrix"),
+    "office": ("bureautique", "office", "traitement de texte", "tableur", "word processor", "spreadsheet",
+               "note", "agenda", "calendar", "productivity", "productivité", "tâche", "task", "pdf"),
+    "mapping": ("cartograph", "map", "gps", "gis", "geospatial", "géospatial", "navigation", "openstreetmap", "sig"),
+    "home-automation": ("domotique", "home automation", "smart home", "iot", "maison connectée"),
+    "multimedia": ("multimédia", "multimedia", "audio", "vidéo", "video", "musique", "music", "photo", "image", "podcast", "radio", "streaming"),
+    "development": ("développement", "development", "programmation", "programming", "ide", "compilat", "git", "devops", "ci/cd", "api"),
+    "security": ("sécurité", "security", "privacy", "vie privée", "chiffrement", "encryption", "password", "mot de passe", "vpn", "2fa", "pare-feu", "firewall"),
+    "network": ("réseau", "network", "dns", "proxy", "supervision", "monitoring"),
+    "system-administration": ("administration", "sysadmin", "virtualisation", "virtualization", "conteneur", "container", "sauvegarde système", "configuration management"),
+    "data-science": ("données", "data", "intelligence artificielle", "machine learning", "science", "statistique", "ia", "ai", "base de données", "database"),
+    "design": ("graphisme", "graphic", "dessin", "draw", "cao", "cad", "3d", "design", "publication"),
+    "education": ("éducation", "education", "e-learning", "enseignement", "apprentissage", "learning", "école"),
+    "health": ("santé", "health", "médic", "medic", "sport", "fitness"),
+    "business": ("gestion", "erp", "crm", "comptabilité", "accounting", "finance", "facturation", "invoice", "business"),
+    "web": ("navigateur", "browser", "cms", "site web", "web server", "wiki", "blog"),
+    "storage": ("stockage", "storage", "sauvegarde", "backup", "synchronisation", "sync", "cloud storage", "partage de fichiers", "file manager"),
+}
+
+
+def today():
+    return date.today().isoformat()
+
+
+def allowed_tags():
+    """Controlled lists read from the schema (single source of truth)."""
+    schema = yaml.safe_load(SCHEMA_FILE.read_text(encoding="utf-8"))
+    props = schema["properties"]["tags"]["properties"]
+    return set(props["type"]["items"]["enum"]), set(props["category"]["items"]["enum"])
+
+
+ALLOWED_TYPES, ALLOWED_CATEGORIES = allowed_tags()
+
+
+# --------------------------------------------------------------------------- text
+
+def clean(text):
+    """Strip a catalog string; None when empty."""
+    if text is None:
+        return None
+    text = str(text).replace("\r\n", "\n").strip()
+    return text or None
+
+
+def make_login(name):
+    """CamelCase-like alphanumeric identifier, as in login: HomeAssistant."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    words = re.findall(r"[A-Za-z0-9]+", ascii_name)
+    login = "".join(w if w[0].isupper() or any(c.isupper() for c in w[1:]) else w.capitalize() for w in words)
+    return login or "Unnamed"
+
+
+def slug(text):
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-") or "unnamed"
+
+
+def normalize_license(raw):
+    """Return (spdx or None, osi_approved or None)."""
+    raw = clean(raw)
+    if not raw:
+        return None, None
+    if any(m.lower() in raw.lower() for m in NON_FREE_MARKERS):
+        return None, False
+    spdx = SPDX_ALIASES.get(raw, raw)
+    return spdx, (True if spdx in OSI_SPDX else None)
+
+
+def repo_catalog(url):
+    host = urlparse(url).netloc.lower()
+    for key, name in (("github.com", "GitHub"), ("gitlab.com", "GitLab"), ("codeberg.org", "Codeberg"),
+                      ("framagit.org", "Framagit"), ("sr.ht", "SourceHut"), ("bitbucket.org", "Bitbucket"),
+                      ("salsa.debian.org", "Salsa")):
+        if key in host:
+            return name
+    return "Repository"
+
+
+def _keyword_in(word, text):
+    """Match at a word start; short words (4 letters or fewer) must be whole words."""
+    pattern = rf"(?<!\w){re.escape(word)}" + (r"(?!\w)" if len(word) <= 4 else "")
+    return re.search(pattern, text) is not None
+
+
+def categories_from_keywords(values):
+    """Map free catalog tags/categories to taxonomy categories (keyword match)."""
+    found = []
+    for value in values or []:
+        low = str(value).lower()
+        for cat, words in CATEGORY_KEYWORDS.items():
+            if cat not in found and any(_keyword_in(w, low) for w in words):
+                found.append(cat)
+    return found
+
+
+# --------------------------------------------------------------------------- sheets
+
+def _unique(items):
+    """De-duplicate a list of unhashable items, keeping the order."""
+    result = []
+    for item in items:
+        if item not in result:
+            result.append(item)
+    return result
+
+
+def source_entry(catalog, url):
+    return {"catalog": catalog, "url": url, "accessed": today()}
+
+
+def build_sheet(name, source_catalog, source_url, *, description=None, website=None, repository=None,
+                spdx=None, osi_approved=None, license_name=None, platforms=(), domains=(),
+                types=(), categories=(), organizations=(), authors=(), alternatives=(),
+                version=None, links=None, extra_sources=(), confidence="medium", notes=()):
+    """Build a software sheet. `source_url` is the complete URL of the catalog entry."""
+    types = [t for t in dict.fromkeys(types) if t in ALLOWED_TYPES]
+    categories = [c for c in dict.fromkeys(categories) if c in ALLOWED_CATEGORIES]
+    notes = list(notes)
+    if not types:
+        notes.append("tags.type manquant : à renseigner")
+    if not categories:
+        notes.append("tags.category manquant : à renseigner")
+    if not spdx and not license_name:
+        notes.append("licence absente de la source : à vérifier sur le dépôt")
+    elif osi_approved is None:
+        notes.append("reconnaissance OSI de la licence à vérifier")
+    if not repository:
+        notes.append("dépôt de code absent de la source")
+    notes.append("licence et dépôt à recouper avec le dépôt réel (collector skill, étapes 4-5)")
+
+    license_block = {"spdx": spdx, "osi_approved": osi_approved}
+    if license_name:
+        license_block["name"] = license_name
+
+    sources = [source_entry(source_catalog, source_url)]
+    if repository:
+        sources.append(source_entry(repo_catalog(repository), repository))
+    sources += list(extra_sources)
+    unique = {}
+    for s in sources:
+        unique.setdefault(_norm_url(s["url"]), s)
+    sources = list(unique.values())
+
+    sheet = {
+        "login": make_login(name),
+        "name": name,
+        "type": "software",
+        "description": clean(description),
+        "website": clean(website),
+        "repository": clean(repository),
+        "license": license_block,
+        "platforms": list(dict.fromkeys(platforms)),
+        "domains": list(dict.fromkeys(domains)),
+        "tags": {"type": types, "category": categories},
+        "organizations": _unique([{"name": o} if isinstance(o, str) else o for o in organizations]),
+        "authors": list(dict.fromkeys(authors)),
+        "relations": {"alternatives": list(dict.fromkeys(alternatives)), "forks": [], "dependencies": []},
+        "version": clean(version),
+        "links": links or {},
+        "sources": sources,
+        "review": {"status": "pending", "confidence": confidence, "notes": notes},
+    }
+    # drop empty optional keys (the tags block and relations are always kept)
+    for key in ("description", "website", "repository", "platforms", "domains", "organizations",
+                "authors", "version", "links"):
+        if not sheet[key]:
+            del sheet[key]
+    return sheet
+
+
+def _norm_url(url):
+    return re.sub(r"^https?://(www\.)?", "", (url or "").lower()).rstrip("/")
+
+
+def same_software(a, b):
+    """Two sheets designate the same software: same repository, website or catalog URL."""
+    for key in ("repository", "website"):
+        if a.get(key) and _norm_url(a.get(key)) == _norm_url(b.get(key)):
+            return True
+    urls_a = {_norm_url(s["url"]) for s in a.get("sources", [])}
+    urls_b = {_norm_url(s["url"]) for s in b.get("sources", [])}
+    return bool(urls_a & urls_b)
+
+
+def merge_sheets(old, new):
+    """Fill the gaps of `old` with `new`; never overwrite an existing value."""
+    merged = dict(old)
+    for key, value in new.items():
+        if key == "sources":
+            seen = {_norm_url(s["url"]) for s in merged.get("sources", [])}
+            merged["sources"] = merged.get("sources", []) + [s for s in value if _norm_url(s["url"]) not in seen]
+        elif key == "review":
+            continue
+        elif isinstance(value, dict):
+            sub = dict(merged.get(key) or {})
+            for k, v in value.items():
+                if isinstance(v, list):
+                    current = sub.get(k) or []
+                    sub[k] = current + [i for i in v if i not in current]
+                elif sub.get(k) in (None, "", []):
+                    sub[k] = v
+            merged[key] = sub
+        elif isinstance(value, list):
+            current = merged.get(key) or []
+            extra = [i for i in value if i not in current]
+            merged[key] = current + extra
+        elif merged.get(key) in (None, "", []):
+            merged[key] = value
+    return merged
+
+
+# --------------------------------------------------------------------------- output
+
+class _Dumper(yaml.SafeDumper):
+    pass
+
+
+def _str_representer(dumper, data):
+    style = "|" if "\n" in data else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+
+_Dumper.add_representer(str, _str_representer)
+
+
+def dump_yaml(sheet):
+    return yaml.dump(sheet, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=100)
+
+
+def write_sheet(sheet, out_dir, disambiguator=None):
+    """Write the sheet, merging with an existing one for the same software.
+
+    Returns "created", "merged" or "unchanged".
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    base = slug(sheet["login"])
+    candidates = [out_dir / f"{base}.yaml"]
+    if disambiguator:
+        candidates.append(out_dir / f"{base}-{slug(disambiguator)}.yaml")
+    for path in candidates:
+        if not path.exists():
+            sheet = dict(sheet)
+            if path != candidates[0]:
+                sheet["login"] = f"{sheet['login']}-{slug(disambiguator)}"
+            path.write_text(dump_yaml(sheet), encoding="utf-8")
+            return "created"
+        old = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if same_software(old, sheet):
+            merged = merge_sheets(old, sheet)
+            if merged == old:
+                return "unchanged"
+            path.write_text(dump_yaml(merged), encoding="utf-8")
+            return "merged"
+    print(f"  ! collision non résolue pour {sheet['name']} : fiche ignorée", file=sys.stderr)
+    return "unchanged"
+
+
+# --------------------------------------------------------------------------- network
+
+def http_get(url, *, session=None, retries=3, timeout=60, **kwargs):
+    session = session or requests
+    headers = {"User-Agent": USER_AGENT, **kwargs.pop("headers", {})}
+    for attempt in range(retries):
+        try:
+            response = session.get(url, headers=headers, timeout=timeout, **kwargs)
+        except requests.RequestException as error:
+            if attempt == retries - 1:
+                raise
+            time.sleep(2 ** attempt)
+            continue
+        if response.status_code in (429, 500, 502, 503, 504) and attempt < retries - 1:
+            time.sleep(2 ** attempt * 2)
+            continue
+        return response
+    return response
+
+
+def cached_download(url, name, refresh=False):
+    """Download a large file once into scripts/.cache and reuse it."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    path = CACHE_DIR / name
+    if refresh or not path.exists():
+        print(f"Téléchargement de {url} ...", file=sys.stderr)
+        response = http_get(url, timeout=300, stream=True)
+        response.raise_for_status()
+        with open(path, "wb") as f:
+            for chunk in response.iter_content(1 << 20):
+                f.write(chunk)
+    return path
+
+
+# --------------------------------------------------------------------------- CLI
+
+def base_parser(description):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--limit", type=int, default=0, help="nombre maximal de fiches (0 = toutes)")
+    parser.add_argument("--out", type=Path, default=CANDIDATES_DIR, help="dossier de sortie (défaut : data/candidates)")
+    parser.add_argument("--dry-run", action="store_true", help="n'écrit rien, affiche les fiches")
+    return parser
+
+
+def run(entries, args):
+    """Write every (sheet, disambiguator) pair; print a summary."""
+    counts = {"created": 0, "merged": 0, "unchanged": 0}
+    for number, (sheet, disambiguator) in enumerate(entries, 1):
+        if args.limit and number > args.limit:
+            break
+        if args.dry_run:
+            print(dump_yaml(sheet))
+            print("---")
+            continue
+        counts[write_sheet(sheet, args.out, disambiguator)] += 1
+    if not args.dry_run:
+        print(f"{counts['created']} créées, {counts['merged']} fusionnées, "
+              f"{counts['unchanged']} inchangées -> {args.out}")

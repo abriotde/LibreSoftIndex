@@ -1,0 +1,9 @@
+catalog: Framalibre
+url: https://framalibre.org/
+description: Annuaire collaboratif francophone de logiciels libres, porté par Framasoft.
+language: fr
+scope: Logiciels libres uniquement.
+access: web
+license_filter_required: false
+notes:
+  - Les fiches renvoient vers le site officiel et le dépôt ; la licence indiquée doit être vérifiée sur le dépôt.

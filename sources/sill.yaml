@@ -1,0 +1,10 @@
+catalog: SILL (Socle interministériel de logiciels libres)
+url: https://code.gouv.fr/sill/
+description: Liste de logiciels libres recommandés pour l'administration française, tenue par la DINUM.
+language: fr
+scope: Logiciels libres recommandés par l'administration.
+access: web
+license_filter_required: false
+notes:
+  - Le périmètre est volontairement restreint ; ne pas l'utiliser comme liste exhaustive.
+  - Vérifier le format et la licence des données avant moissonnage automatique.
