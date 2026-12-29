@@ -1,0 +1,4 @@
+discover.py
+validate.py
+deduplicate.py
+publish.py

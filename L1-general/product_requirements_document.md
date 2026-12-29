@@ -1,0 +1,84 @@
+---
+id: LSI-GEN-001
+name: LibreSoft Index product requirements document
+level: L1
+document: PRD
+status: PENDING
+origin: reverse-engineered
+---
+
+# LSI-GEN-001 — LibreSoft Index product requirements document (PRD)
+
+
+## Purpose and objectives
+
+| ID | Statement |
+|---|---|
+| LSI-GEN-F-001 | Reference existing open-source software, regardless of its origin or field of application. |
+| LSI-GEN-F-002 | Organize referenced software in a classification that makes it easy to identify the available solutions and their alternatives. |
+| LSI-GEN-F-003 | Limit the multiplication of duplicate-effort projects, often caused by poor visibility of existing solutions, including niche projects. |
+
+
+## Users and actors
+
+| Actor | Role |
+|---|---|
+| Contributor / community member | Identifies candidates, completes enrichment sheets, and flags missing or contradictory information. |
+| End user / consultant | Searches the index to find open-source solutions and their alternatives. |
+| Catalog (Framalibre, Alternativeto, OpenHub, Wikidata, SILL) | External public source of candidate software and metadata harvested by the collector. |
+| Collector agent | Runs discovery (step A) and enrichment (step B) for each candidate, per skills/libresoftindex-collector/SKILL.md. |
+| Software publisher / organization | Publishes open-source software; may be referenced as an organization, with relations to other software (forks, dependencies, alternatives). |
+
+
+## Scope and exclusions
+
+In scope: 
+
+- All open-source software, under any license recognized as open source (OSI-approved), in any domain: professional or personal, server, thick client, thin client, operating system, driver, firmware.
+- Relationships between software, projects and organizations.
+- Open-hardware projects are admitted as an announced extension; hardware itself is not core scope.
+
+Out of scope:
+
+- Proprietary software and software under licenses not recognized as open source.
+- Software whose open-source status cannot be verified against its actual repository and license.
+- Hosting or distributing software: the index references software, it does not mirror it.
+- A fixed delivery form (encyclopedia, catalog, search engine, API, mapping): left open by the README.
+
+
+## Main capabilities
+
+- Discovery (step A): the agent browses configured catalogs and builds a candidate list in YAML (name, catalog, url, status: discovered).
+- Deduplication before enrichment: candidates designating the same software across catalogs are merged, so each software is researched once.
+- Enrichment (step B): for each candidate, research the official site, code repository and real license; cross-check with other catalogs; identify organizations and relations; produce a software YAML sheet conforming to schemas/software.schema.yaml; never invent missing information.
+- Review pipeline: sheets are stored in data/candidates/ with review status pending, then moved to data/validated/ or data/rejected/ after explicit review.
+
+
+## Success criteria
+
+| ID | Statement | Origin |
+|---|---|---|
+| LSI-GEN-F-004 | Candidates are deduplicated across catalogs before enrichment, so each software is researched once. | README (agents, step B) |
+| LSI-GEN-F-005 | Every validated sheet cites its sources and states the software's license and its open-source recognition. | README scope; collector skill steps 4-5 |
+
+
+## Global constraints
+
+| ID | Statement | Origin |
+|---|---|---|
+| LSI-GEN-C-001 | Implementation language: Python. Recorded at L1 only; L2-L4 remain language-independent (method C-001). | README architecture (discover.py, validate.py, deduplicate.py, publish.py) |
+| LSI-GEN-C-002 | Neutrality: the index must not favor any publisher, platform or catalog; eligibility is based on the open-source license only. | README "(Independent)" |
+| LSI-GEN-C-003 | International scope: no geographic or language restriction on referenced software. | README "(International)" |
+| LSI-GEN-C-004 | Indexed software must be distributed under a license recognized as open source; the index imposes no single license on referenced projects. | README scope ("indépendamment de leur licence") |
+| LSI-GEN-C-005 | No automatic publication: enrichment sheets remain under review in data/candidates/ and are published only after explicit review. | Collector skill, step 10 |
+
+
+## Implementation environment (C-001: language recorded here only)
+
+- Language: Python (collector scripts discover.py, validate.py, deduplicate.py, publish.py named in the README architecture).
+- Data format: YAML for candidate lists and software sheets.
+- Sheet schema: schemas/software.schema.yaml (currently empty, to be defined).
+- Storage: data/candidates/, data/validated/, data/rejected/.
+- Catalog declarations: sources/*.yaml (Framalibre, Alternativeto, OpenHub, Wikidata, SILL).
+
+The build/test configuration (open-specification-framework.yaml) does not exist yet; paths, commands and targets belong there, not in this specification (method section 4.5).

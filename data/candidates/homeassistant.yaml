@@ -1,0 +1,38 @@
+login: HomeAssistant
+name: Home Assistant
+type: software
+description: |
+  Home Assistant est une plateforme open source
+  de domotique permettant de centraliser le contrôle
+  des équipements connectés d'une habitation.
+website: https://www.home-assistant.io/
+repository: https://github.com/home-assistant/core
+license:
+  spdx: Apache-2.0
+  osi_approved: true
+platforms:
+  - Linux
+  - Docker
+domains:
+  - Domotique
+  - Automatisation
+tags:
+  - 
+path: /Home-automation
+organizations:
+  - name: Open Home Foundation
+relations:
+  alternatives: []
+  forks: []
+  dependencies: []
+sources:
+  - catalog: Framalibre
+    url: https://framalibre.org/
+    accessed: 2026-12-21
+  - catalog: GitHub
+    url: https://github.com/home-assistant/core
+    accessed: 2026-12-21
+review:
+  status: pending
+  confidence: high
+

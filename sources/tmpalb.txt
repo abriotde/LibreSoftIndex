@@ -1,0 +1,5 @@
+framalibre.yaml
+alternativeto.yaml
+openhub.yaml
+wikidata.yaml
+sill.yaml
