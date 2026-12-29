@@ -28,7 +28,7 @@ LibreSoft Index is an open, collaborative, independent, international index of o
 
 - External catalogs remain publicly accessible and structured enough to be harvested.
 - A given software can be uniquely matched across catalogs to support deduplication before enrichment.
-- A software sheet schema will be defined in schemas/software.schema.yaml (currently empty).
+- The software sheet schema is defined in schemas/software.schema.yaml and checked by scripts/validate.py.
 - Build/test commands, target paths and exclusions belong to open-specification-framework.yaml, which does not exist yet.
 
 
@@ -92,8 +92,41 @@ tags:
 | business | Gestion d'entreprise (ERP, CRM, comptabilité) (added) |
 | web | Web et navigateurs (added) |
 | storage | Stockage, sauvegarde et synchronisation (added) |
+| utilities | Utilitaires (calculatrice, horloge, convertisseur, petits outils du quotidien) (added) |
 
 A software may combine several values (for example Home Assistant: type `server` and `web-app`, category `home-automation`).
+
+### Sub-tags (optional refinement of a category)
+
+`tags.subcategory` is optional. Each value is written `<category>/<sub>` and its category must also appear in `tags.category` (the collector scripts add it automatically). Sub-tags come from the sub-division of the catalogs: F-Droid categories (Puzzle Game, Password & 2FA...), SILL categories (Version Control, GeoSpatial...) and Framalibre keywords. The list is controlled like the others (schemas/software.schema.yaml).
+
+```yaml
+tags:
+  type: [mobile]
+  category: [security]
+  subcategory: [security/password-manager]
+```
+
+| Category | Sub-tags |
+|---|---|
+| games (Jeux) | puzzle, board, card, casual, strategy, action, role-playing, shooter, sport, platformer, word, party, educational, visual-novel, emulator, game-helper |
+| messaging (Messagerie) | email, chat, voice-video, phone-sms, forum, social-network |
+| office (Bureautique) | notes, calendar, tasks, text-editor, writing, ebook-reader, contacts, project-management |
+| mapping (Cartographie) | navigation, public-transport, location-sharing, gis |
+| multimedia (Multimédia) | media-player, streaming, camera, gallery, podcast, radio, audiobook, recorder, music-tools, lyrics, ambient-sound |
+| development (Développement) | ide-editor, version-control, ci-testing, programming-language, web-framework |
+| security (Sécurité et vie privée) | password-manager, vpn-proxy, firewall, encryption |
+| network (Réseau et télécommunications) | connectivity, analyzer, dns, remote-access, api-networking |
+| system-administration (Administration système et DevOps) | app-manager, virtualization, configuration-management, monitoring |
+| data-science (Données, science et IA) | ai-chat, ocr, speech-recognition, text-to-speech, database, science |
+| design (Graphisme, CAO et 3D) | drawing, graphics, wallpaper, icon-pack, theming |
+| education (Éducation) | e-learning |
+| health (Santé) | fitness, health-tracking, medication, mental-health, diet |
+| business (Gestion d'entreprise) | finance, wallet, market, inventory |
+| web (Web et navigateurs) | browser, bookmark, cms, web-server |
+| storage (Stockage, sauvegarde et synchronisation) | cloud-sync, file-manager, file-transfer, backup |
+| utilities (Utilitaires) | none yet: kept as a single category |
+| home-automation (Domotique) | none yet: no source gives a reliable sub-division |
 
 ## References
 

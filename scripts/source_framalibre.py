@@ -11,7 +11,7 @@ import sys
 import time
 from html import unescape
 
-from lsi_common import base_parser, build_sheet, categories_from_keywords, clean, http_get, normalize_license, run
+from lsi_common import base_parser, build_sheet, categories_from_keywords, clean, subcategories_from_keywords, http_get, normalize_license, run
 
 SITEMAP_URL = "https://framalibre.org/sitemap.xml"
 PLATFORM_NAMES = {"GNU/Linux": "Linux", "Mac OS X": "macOS", "le web": "Web", "Apple iOS": "iOS"}
@@ -76,6 +76,7 @@ def parse_notice(html, url):
         spdx=spdx, osi_approved=osi, license_name=license_name,
         platforms=platforms, domains=tags,
         types=types, categories=categories_from_keywords(tags),
+            subcategories=subcategories_from_keywords(tags),
         authors=authors, alternatives=alternatives,
         links={"languages": languages} if languages else None,
         confidence="medium", notes=notes,

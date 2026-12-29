@@ -1,10 +1,37 @@
-# Partial schema: only the tags block is defined so far (LSI-GEN-F-006..008).
-# The taxonomy is specified in L1-general/software_requirements_specification_part1.md.
+# Software sheet schema (data/candidates, data/validated, data/rejected).
+# Checked by scripts/validators/schema.py with a small built-in validator that supports:
+# type (incl. "null" and "date"), enum, const, required, properties, additionalProperties,
+# items, minItems, uniqueItems, minLength, pattern.
+# The tag taxonomy is specified in L1-general/software_requirements_specification_part1.md
+# (LSI-GEN-F-006..009); unknown top-level keys are allowed (e.g. `path`).
 $schema: https://json-schema.org/draft/2020-12/schema
 title: LibreSoft Index software sheet
 type: object
-required: [tags]
+required: [login, name, type, tags, sources, review]
 properties:
+  login: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*$'}
+  name: {type: string, minLength: 1}
+  type: {const: software}
+  description:
+    type: [string, 'null']
+  website:
+    type: [string, 'null']
+  repository:
+    type: [string, 'null']
+  license:
+    type: object
+    properties:
+      spdx:
+        type: [string, 'null']
+      osi_approved:
+        type: [boolean, 'null']
+      name: {type: string}
+  platforms:
+    type: array
+    items: {type: string}
+  domains:
+    type: array
+    items: {type: string}
   tags:
     type: object
     required: [type, category]
@@ -21,4 +48,74 @@ properties:
         minItems: 1
         uniqueItems: true
         items:
-          enum: [games, messaging, office, mapping, home-automation, multimedia, development, security, network, system-administration, data-science, design, education, health, business, web, storage]
+          enum: [games, messaging, office, mapping, home-automation, multimedia, development, security, network,
+            system-administration, data-science, design, education, health, business, web, storage, utilities]
+      subcategory:
+        type: array
+        uniqueItems: true
+        items:
+          enum: [games/puzzle, games/board, games/card, games/casual, games/strategy, games/action, games/role-playing,
+            games/shooter, games/sport, games/platformer, games/word, games/party, games/educational, games/visual-novel,
+            games/emulator, games/game-helper, messaging/email, messaging/chat, messaging/voice-video, messaging/phone-sms,
+            messaging/forum, messaging/social-network, office/notes, office/calendar, office/tasks, office/text-editor,
+            office/writing, office/ebook-reader, office/contacts, office/project-management, mapping/navigation,
+            mapping/public-transport, mapping/location-sharing, mapping/gis, multimedia/media-player, multimedia/streaming,
+            multimedia/camera, multimedia/gallery, multimedia/podcast, multimedia/radio, multimedia/audiobook, multimedia/recorder,
+            multimedia/music-tools, multimedia/lyrics, multimedia/ambient-sound, development/ide-editor, development/version-control,
+            development/ci-testing, development/programming-language, development/web-framework, security/password-manager,
+            security/vpn-proxy, security/firewall, security/encryption, network/connectivity, network/analyzer,
+            network/dns, network/remote-access, network/api-networking, system-administration/app-manager, system-administration/virtualization,
+            system-administration/configuration-management, system-administration/monitoring, data-science/ai-chat,
+            data-science/ocr, data-science/speech-recognition, data-science/text-to-speech, data-science/database,
+            data-science/science, design/drawing, design/graphics, design/wallpaper, design/icon-pack, design/theming,
+            education/e-learning, health/fitness, health/health-tracking, health/medication, health/mental-health,
+            health/diet, business/finance, business/wallet, business/market, business/inventory, web/browser, web/bookmark,
+            web/cms, web/web-server, storage/cloud-sync, storage/file-manager, storage/file-transfer, storage/backup]
+  organizations:
+    type: array
+    items:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        role: {type: string}
+        url: {type: string}
+  authors:
+    type: array
+    items: {type: string}
+  relations:
+    type: object
+    properties:
+      alternatives:
+        type: array
+        items: {type: string}
+      forks:
+        type: array
+        items: {type: string}
+      dependencies:
+        type: array
+        items: {type: string}
+  version:
+    type: [string, number, 'null']
+  links: {type: object}
+  sources:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required: [catalog, url, accessed]
+      properties:
+        catalog: {type: string, minLength: 1}
+        url: {type: string, minLength: 1}
+        accessed: {type: date}
+  review:
+    type: object
+    required: [status, confidence]
+    properties:
+      status:
+        enum: [pending, validated, rejected]
+      confidence:
+        enum: [low, medium, high]
+      notes:
+        type: array
+        items: {type: string}

@@ -10,6 +10,7 @@ Rules shared by all scripts:
 """
 
 import argparse
+import json
 import re
 import sys
 import time
@@ -70,6 +71,8 @@ CATEGORY_KEYWORDS = {
     "health": ("santé", "health", "médic", "medic", "sport", "fitness"),
     "business": ("gestion", "erp", "crm", "comptabilité", "accounting", "finance", "facturation", "invoice", "business"),
     "web": ("navigateur", "browser", "cms", "site web", "web server", "wiki", "blog"),
+    "utilities": ("utilitaire", "utility", "utilities", "calculatrice", "calculator", "convertisseur", "converter",
+                  "horloge", "clock", "minuteur", "timer", "chronomètre", "stopwatch"),
     "storage": ("stockage", "storage", "sauvegarde", "backup", "synchronisation", "sync", "cloud storage", "partage de fichiers", "file manager"),
 }
 
@@ -82,10 +85,52 @@ def allowed_tags():
     """Controlled lists read from the schema (single source of truth)."""
     schema = yaml.safe_load(SCHEMA_FILE.read_text(encoding="utf-8"))
     props = schema["properties"]["tags"]["properties"]
-    return set(props["type"]["items"]["enum"]), set(props["category"]["items"]["enum"])
+    return (set(props["type"]["items"]["enum"]), set(props["category"]["items"]["enum"]),
+            set(props["subcategory"]["items"]["enum"]))
 
 
-ALLOWED_TYPES, ALLOWED_CATEGORIES = allowed_tags()
+ALLOWED_TYPES, ALLOWED_CATEGORIES, ALLOWED_SUBCATEGORIES = allowed_tags()
+
+# Keywords -> sub-tag ("<category>/<sub>"), same matching rules as CATEGORY_KEYWORDS.
+SUBCATEGORY_KEYWORDS = {
+    "messaging/email": ("courriel", "email", "e-mail", "mail", "webmail"),
+    "messaging/chat": ("chat", "messagerie instantanée", "instant messaging"),
+    "messaging/voice-video": ("visioconférence", "videoconference", "voip", "appel vidéo"),
+    "messaging/forum": ("forum",),
+    "messaging/social-network": ("réseau social", "social network", "fediverse", "mastodon"),
+    "office/notes": ("prise de notes", "notes", "note-taking"),
+    "office/calendar": ("agenda", "calendrier", "calendar"),
+    "office/tasks": ("tâches", "todo", "to-do", "gestion de tâches", "task"),
+    "office/text-editor": ("éditeur de texte", "text editor"),
+    "office/ebook-reader": ("liseuse", "ebook", "e-book"),
+    "office/project-management": ("gestion de projet", "project management"),
+    "mapping/navigation": ("navigation", "gps", "itinéraire", "routing"),
+    "mapping/gis": ("sig", "gis", "géospatial", "geospatial"),
+    "multimedia/media-player": ("lecteur multimédia", "lecteur audio", "lecteur vidéo", "media player", "lecteur de musique"),
+    "multimedia/podcast": ("podcast",),
+    "multimedia/radio": ("radio",),
+    "development/ide-editor": ("ide", "éditeur de code", "code editor"),
+    "development/version-control": ("git", "gestion de versions", "version control", "forge"),
+    "development/ci-testing": ("intégration continue", "ci/cd", "test logiciel", "testing"),
+    "security/password-manager": ("mot de passe", "gestionnaire de mots de passe", "password manager", "password"),
+    "security/vpn-proxy": ("vpn", "proxy"),
+    "security/firewall": ("pare-feu", "firewall"),
+    "security/encryption": ("chiffrement", "encryption", "cryptage"),
+    "network/dns": ("dns",),
+    "system-administration/virtualization": ("virtualisation", "virtualization", "conteneur", "container"),
+    "system-administration/configuration-management": ("gestion de configuration", "configuration management"),
+    "system-administration/monitoring": ("supervision", "monitoring", "journalisation"),
+    "data-science/database": ("base de données", "database", "sgbd"),
+    "data-science/ocr": ("ocr", "reconnaissance de caractères"),
+    "design/drawing": ("dessin", "drawing"),
+    "education/e-learning": ("e-learning", "formation en ligne", "lms"),
+    "web/browser": ("navigateur", "browser"),
+    "web/cms": ("cms", "gestion de contenu", "content management"),
+    "web/web-server": ("serveur web", "web server"),
+    "storage/cloud-sync": ("synchronisation", "cloud storage", "stockage en ligne"),
+    "storage/file-manager": ("gestionnaire de fichiers", "file manager"),
+    "storage/backup": ("sauvegarde", "backup"),
+}
 
 
 # --------------------------------------------------------------------------- text
@@ -138,6 +183,17 @@ def _keyword_in(word, text):
     return re.search(pattern, text) is not None
 
 
+def subcategories_from_keywords(values):
+    """Map free catalog tags/categories to sub-tags (keyword match)."""
+    found = []
+    for value in values or []:
+        low = str(value).lower()
+        for sub, words in SUBCATEGORY_KEYWORDS.items():
+            if sub not in found and any(_keyword_in(w, low) for w in words):
+                found.append(sub)
+    return found
+
+
 def categories_from_keywords(values):
     """Map free catalog tags/categories to taxonomy categories (keyword match)."""
     found = []
@@ -166,11 +222,14 @@ def source_entry(catalog, url):
 
 def build_sheet(name, source_catalog, source_url, *, description=None, website=None, repository=None,
                 spdx=None, osi_approved=None, license_name=None, platforms=(), domains=(),
-                types=(), categories=(), organizations=(), authors=(), alternatives=(),
+                types=(), categories=(), subcategories=(), organizations=(), authors=(), alternatives=(),
                 version=None, links=None, extra_sources=(), confidence="medium", notes=()):
     """Build a software sheet. `source_url` is the complete URL of the catalog entry."""
     types = [t for t in dict.fromkeys(types) if t in ALLOWED_TYPES]
     categories = [c for c in dict.fromkeys(categories) if c in ALLOWED_CATEGORIES]
+    subcategories = [s for s in dict.fromkeys(subcategories) if s in ALLOWED_SUBCATEGORIES]
+    # a sub-tag implies its category
+    categories += [c for c in dict.fromkeys(s.split("/")[0] for s in subcategories) if c not in categories]
     notes = list(notes)
     if not types:
         notes.append("tags.type manquant : à renseigner")
@@ -207,7 +266,7 @@ def build_sheet(name, source_catalog, source_url, *, description=None, website=N
         "license": license_block,
         "platforms": list(dict.fromkeys(platforms)),
         "domains": list(dict.fromkeys(domains)),
-        "tags": {"type": types, "category": categories},
+        "tags": {"type": types, "category": categories, **({"subcategory": subcategories} if subcategories else {})},
         "organizations": _unique([{"name": o} if isinstance(o, str) else o for o in organizations]),
         "authors": list(dict.fromkeys(authors)),
         "relations": {"alternatives": list(dict.fromkeys(alternatives)), "forks": [], "dependencies": []},
@@ -283,32 +342,37 @@ def dump_yaml(sheet):
     return yaml.dump(sheet, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=100)
 
 
-def write_sheet(sheet, out_dir, disambiguator=None):
-    """Write the sheet, merging with an existing one for the same software.
+def write_sheet(sheet, out_dir, disambiguator=None, apply=False):
+    """Write the sheet (only when apply is True), merging with an existing one for the same software.
 
-    Returns "created", "merged" or "unchanged".
+    Returns (action, path) with action "created", "merged" or "unchanged".
     """
-    out_dir.mkdir(parents=True, exist_ok=True)
     base = slug(sheet["login"])
     candidates = [out_dir / f"{base}.yaml"]
     if disambiguator:
         candidates.append(out_dir / f"{base}-{slug(disambiguator)}.yaml")
+
+    def save(path, content):
+        if apply:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(dump_yaml(content), encoding="utf-8")
+
     for path in candidates:
         if not path.exists():
             sheet = dict(sheet)
             if path != candidates[0]:
                 sheet["login"] = f"{sheet['login']}-{slug(disambiguator)}"
-            path.write_text(dump_yaml(sheet), encoding="utf-8")
-            return "created"
+            save(path, sheet)
+            return "created", path
         old = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if same_software(old, sheet):
             merged = merge_sheets(old, sheet)
             if merged == old:
-                return "unchanged"
-            path.write_text(dump_yaml(merged), encoding="utf-8")
-            return "merged"
+                return "unchanged", path
+            save(path, merged)
+            return "merged", path
     print(f"  ! collision non résolue pour {sheet['name']} : fiche ignorée", file=sys.stderr)
-    return "unchanged"
+    return "unchanged", candidates[-1]
 
 
 # --------------------------------------------------------------------------- network
@@ -339,33 +403,70 @@ def cached_download(url, name, refresh=False):
         print(f"Téléchargement de {url} ...", file=sys.stderr)
         response = http_get(url, timeout=300, stream=True)
         response.raise_for_status()
-        with open(path, "wb") as f:
-            for chunk in response.iter_content(1 << 20):
-                f.write(chunk)
+        part = path.with_name(path.name + ".part")
+        try:
+            with open(part, "wb") as f:
+                for chunk in response.iter_content(1 << 20):
+                    f.write(chunk)
+            expected = int(response.headers.get("Content-Length", 0))
+            if expected and part.stat().st_size != expected:
+                raise OSError(f"téléchargement incomplet ({part.stat().st_size}/{expected} octets)")
+            part.replace(path)  # the final name only ever holds a complete file
+        finally:
+            part.unlink(missing_ok=True)
     return path
+
+
+def load_cached_json(url, name, refresh=False):
+    """JSON of a cached download; a corrupt cache file is downloaded again once."""
+    for attempt in (1, 2):
+        path = cached_download(url, name, refresh or attempt == 2)
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except json.JSONDecodeError:
+            if attempt == 2:
+                raise
+            print(f"Cache {path.name} corrompu : nouveau téléchargement.", file=sys.stderr)
 
 
 # --------------------------------------------------------------------------- CLI
 
+class _Parser(argparse.ArgumentParser):
+    """Prints the simulation/apply banner as soon as the arguments are read."""
+
+    def parse_args(self, *args, **kwargs):
+        parsed = super().parse_args(*args, **kwargs)
+        if parsed.apply:
+            print(f"/!\\ ATTENTION : --apply activé, les fiches seront ÉCRITES dans {parsed.out}", file=sys.stderr)
+        else:
+            print("Mode simulation : rien ne sera écrit. Ajouter l'option --apply pour appliquer les changements.")
+        return parsed
+
+
 def base_parser(description):
-    parser = argparse.ArgumentParser(description=description)
+    parser = _Parser(description=description)
     parser.add_argument("--limit", type=int, default=0, help="nombre maximal de fiches (0 = toutes)")
     parser.add_argument("--out", type=Path, default=CANDIDATES_DIR, help="dossier de sortie (défaut : data/candidates)")
-    parser.add_argument("--dry-run", action="store_true", help="n'écrit rien, affiche les fiches")
+    parser.add_argument("--apply", action="store_true",
+                        help="écrit les fiches (sans cette option : simulation, rien n'est écrit)")
+    parser.add_argument("--show", action="store_true", help="affiche aussi le YAML de chaque fiche")
     return parser
 
 
 def run(entries, args):
-    """Write every (sheet, disambiguator) pair; print a summary."""
+    """Process every (sheet, disambiguator) pair; write only with --apply, else simulate."""
     counts = {"created": 0, "merged": 0, "unchanged": 0}
     for number, (sheet, disambiguator) in enumerate(entries, 1):
         if args.limit and number > args.limit:
             break
-        if args.dry_run:
-            print(dump_yaml(sheet))
-            print("---")
-            continue
-        counts[write_sheet(sheet, args.out, disambiguator)] += 1
-    if not args.dry_run:
-        print(f"{counts['created']} créées, {counts['merged']} fusionnées, "
-              f"{counts['unchanged']} inchangées -> {args.out}")
+        action, path = write_sheet(sheet, args.out, disambiguator, apply=args.apply)
+        counts[action] += 1
+        if not args.apply:
+            print(f"[simulation] {action:<9} {path}")
+            if args.show:
+                print(dump_yaml(sheet))
+                print("---")
+    summary = (f"{counts['created']} créées, {counts['merged']} fusionnées, "
+               f"{counts['unchanged']} inchangées -> {args.out}")
+    print(summary if args.apply else f"Simulation : {summary}\nRien n'a été écrit ; relancer avec --apply pour écrire.")

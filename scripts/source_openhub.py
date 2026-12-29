@@ -15,7 +15,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
-from lsi_common import base_parser, build_sheet, categories_from_keywords, clean, http_get, normalize_license, run
+from lsi_common import base_parser, build_sheet, categories_from_keywords, clean, subcategories_from_keywords, http_get, normalize_license, run
 
 API_URL = "https://www.openhub.net/projects.xml"
 PROJECT_URL = "https://openhub.net/p/{url_name}"
@@ -70,6 +70,7 @@ def entries(args, api_key):
             spdx=spdx, osi_approved=osi, license_name=license_name,
             domains=tags,
             categories=categories_from_keywords(tags),
+            subcategories=subcategories_from_keywords(tags),
             links={"download": text(project, "download_url"),
                    "main_language": language} if (text(project, "download_url") or language) else None,
             confidence="low", notes=notes,

@@ -1,3 +1,27 @@
 {
-    "skills": ["/home/alberic/Documents/OpenHomeSystem/ia/OpenSoftwareDefinition/agents"]
+    "$schema": "https://opencode.ai/config.json",
+    "skills": [
+        "/home/alberic/Documents/OpenHomeSystem/ia/OpenSoftwareDefinition/agents",
+        "./skills"
+    ],
+    "agents": {
+        "enricher": {
+            "description": "Completes the missing fields of a LibreSoft Index sheet from web search (launched by scripts/enrich.py)",
+            "mode": "primary",
+            "system": "{file:./agents/enricher.md}",
+            "permissions": [
+                { "action": "edit", "resource": "*", "effect": "deny" },
+                { "action": "shell", "resource": "*", "effect": "deny" },
+                { "action": "subagent", "resource": "*", "effect": "deny" },
+                { "action": "read", "resource": "*", "effect": "deny" },
+                { "action": "glob", "resource": "*", "effect": "deny" },
+                { "action": "grep", "resource": "*", "effect": "deny" },
+                { "action": "execute", "resource": "*", "effect": "deny" },
+                { "action": "external_directory", "resource": "*", "effect": "deny" },
+                { "action": "skill", "resource": "libresoftindex-enrich", "effect": "allow" },
+                { "action": "websearch", "resource": "*", "effect": "allow" },
+                { "action": "webfetch", "resource": "*", "effect": "allow" }
+            ]
+        }
+    }
 }

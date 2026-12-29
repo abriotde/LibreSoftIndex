@@ -11,32 +11,51 @@ license:
   spdx: Apache-2.0
   osi_approved: true
 platforms:
-  - Linux
-  - Docker
+- Linux
+- Docker
+- Android
+- Microsoft Windows
+- macOS
 domains:
-  - Domotique
-  - Automatisation
+- Domotique
+- Automatisation
+- Connectivity
 tags:
   type:
-    - server
-    - web-app
+  - server
+  - web-app
+  - mobile
+  - desktop
   category:
-    - home-automation
+  - home-automation
+  - network
+  subcategory:
+  - network/connectivity
 path: /Home-automation
 organizations:
-  - name: Open Home Foundation
+- name: Open Home Foundation
 relations:
   alternatives: []
   forks: []
   dependencies: []
 sources:
-  - catalog: F-Droid
-    url: https://f-droid.org/fr/packages/io.homeassistant.companion.android.minimal/
-    accessed: 2026-12-21
-  - catalog: GitHub
-    url: https://github.com/home-assistant/core
-    accessed: 2026-12-21
+- catalog: F-Droid
+  url: https://f-droid.org/fr/packages/io.homeassistant.companion.android.minimal/
+  accessed: 2026-12-21
+- catalog: GitHub
+  url: https://github.com/home-assistant/core
+  accessed: 2026-12-21
+- catalog: GitHub
+  url: https://github.com/home-assistant/android
+  accessed: '2026-12-29'
+- catalog: Wikidata
+  url: https://www.wikidata.org/wiki/Q28957018
+  accessed: '2026-12-29'
 review:
   status: pending
   confidence: high
-
+version: 2026.12.3-minimal
+links:
+  issue_tracker: https://github.com/home-assistant/android/issues
+  changelog: https://github.com/home-assistant/android/releases
+  translation: https://app.lokalise.com/public/145814835dd655bc5ab0d0.36753359/

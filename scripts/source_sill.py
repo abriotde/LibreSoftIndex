@@ -6,40 +6,39 @@ Besides the SILL page, the identifiers listed by the SILL (Wikidata, GitHub,
 Comptoir du Libre, Framalibre...) are recorded as additional sources.
 """
 
-import json
 from urllib.parse import quote
 
-from lsi_common import (base_parser, build_sheet, cached_download, categories_from_keywords, clean,
-                        normalize_license, run, source_entry)
+from lsi_common import (base_parser, build_sheet, load_cached_json, categories_from_keywords, clean,
+                        normalize_license, run, source_entry, subcategories_from_keywords)
 
 SILL_URL = "https://code.gouv.fr/sill/api/sill.json"
 DETAIL_URL = "https://code.gouv.fr/sill/detail?name={name}"
 
-# SILL category -> (tag types, tag categories)
+# SILL category -> (tag types, tags "<category>" or "<category>/<sub>")
 CATEGORY_MAP = {
     "Web Applications": (["web-app"], []),
     "Desktop Applications": (["desktop"], []),
     "Operating Systems": (["os"], []),
-    "Web Frameworks": (["library"], ["development"]),
-    "Web Servers": (["server"], ["web"]),
-    "Testing & CI/CD": ([], ["development"]),
+    "Web Frameworks": (["library"], ["development/web-framework"]),
+    "Web Servers": (["server"], ["web/web-server"]),
+    "Testing & CI/CD": ([], ["development/ci-testing"]),
     "Other Development Tools": ([], ["development"]),
-    "IDEs & Text Editors": ([], ["development"]),
-    "Programming Languages": ([], ["development"]),
-    "Version Control": ([], ["development"]),
-    "Project Management & Collaboration": ([], ["office"]),
+    "IDEs & Text Editors": ([], ["development/ide-editor"]),
+    "Programming Languages": ([], ["development/programming-language"]),
+    "Version Control": ([], ["development/version-control"]),
+    "Project Management & Collaboration": ([], ["office/project-management"]),
     "Office & Productivity": ([], ["office"]),
     "Security & Privacy": ([], ["security"]),
-    "Databases": ([], ["data-science"]),
-    "Virtualization & Containers": ([], ["system-administration"]),
-    "Configuration Management": ([], ["system-administration"]),
-    "Monitoring & Logging": ([], ["system-administration"]),
-    "API Management & Networking": ([], ["network"]),
-    "Content Management Systems": ([], ["web"]),
-    "Web Browsers & Extensions": ([], ["web"]),
-    "GeoSpatial": ([], ["mapping"]),
-    "Email Clients & Servers": ([], ["messaging"]),
-    "E-Learning & Education": ([], ["education"]),
+    "Databases": ([], ["data-science/database"]),
+    "Virtualization & Containers": ([], ["system-administration/virtualization"]),
+    "Configuration Management": ([], ["system-administration/configuration-management"]),
+    "Monitoring & Logging": ([], ["system-administration/monitoring"]),
+    "API Management & Networking": ([], ["network/api-networking"]),
+    "Content Management Systems": ([], ["web/cms"]),
+    "Web Browsers & Extensions": ([], ["web/browser"]),
+    "GeoSpatial": ([], ["mapping/gis"]),
+    "Email Clients & Servers": ([], ["messaging/email"]),
+    "E-Learning & Education": ([], ["education/e-learning"]),
 }
 PLATFORM_TYPES = {"desktop": "desktop", "cloud": "server", "mobile": "mobile"}
 OS_NAMES = {"linux": "Linux", "windows": "Windows", "mac": "macOS", "android": "Android", "ios": "iOS"}
@@ -62,15 +61,18 @@ def entries(data):
         ext = item.get("softwareExternalData") or {}
         spdx, osi = normalize_license(item.get("license"))
 
-        types, categories = [], []
+        types, tags = [], []
         for label in item.get("categories") or []:
             t, c = CATEGORY_MAP.get(label, ([], []))
             types += t
-            categories += c
+            tags += c
+        categories = [c for c in tags if "/" not in c]
+        subcategories = [c for c in tags if "/" in c]
         types += [PLATFORM_TYPES[p] for p in item.get("runtimePlatforms") or [] if p in PLATFORM_TYPES]
         keywords = [k for k in item.get("keywords") or [] if isinstance(k, str)]
-        if not categories:
+        if not tags:
             categories = categories_from_keywords(keywords)
+            subcategories = subcategories_from_keywords(keywords)
 
         platforms = [label for key, label in OS_NAMES.items() if (item.get("operatingSystems") or {}).get(key)]
         organizations = [{"name": p["name"], "role": "service-provider", "url": p.get("url")}
@@ -98,7 +100,7 @@ def entries(data):
             spdx=spdx, osi_approved=osi,
             platforms=platforms,
             domains=[*(item.get("categories") or []), *keywords],
-            types=types, categories=categories,
+            types=types, categories=categories, subcategories=subcategories,
             organizations=organizations, authors=authors, alternatives=alternatives,
             version=version,
             links={k: v for k, v in links.items() if v},
@@ -113,8 +115,7 @@ def main():
     parser = base_parser(__doc__)
     parser.add_argument("--refresh", action="store_true", help="retélécharger le SILL")
     args = parser.parse_args()
-    with open(cached_download(SILL_URL, "sill.json", args.refresh), encoding="utf-8") as f:
-        data = json.load(f)
+    data = load_cached_json(SILL_URL, "sill.json", args.refresh)
     run(entries(data), args)
 
 

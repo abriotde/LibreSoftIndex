@@ -41,7 +41,9 @@ Pour chaque candidat, l'agent recherche les informations détaillées, vérifie 
 Chaque fiche doit comporter des tags sur deux axes obligatoires, avec au moins une valeur chacun :
 
 - `tags.type` : bureau (client lourd avec GUI), application web, CLI, smartphone, serveur, embarqué, système d'exploitation, driver, firmware, hardware, bibliothèque/framework, extension/plugin ;
-- `tags.category` : jeux, messagerie, bureautique, cartographie, domotique, multimédia, développement, sécurité, réseau, administration système, données/science/IA, graphisme/CAO, éducation, santé, gestion d'entreprise, web, stockage.
+- `tags.category` : jeux, messagerie, bureautique, cartographie, domotique, multimédia, développement, sécurité, réseau, administration système, données/science/IA, graphisme/CAO, éducation, santé, gestion d'entreprise, web, stockage, utilitaires.
+
+Un sous-tag facultatif `tags.subcategory` (forme `<category>/<sub>`, par exemple `games/puzzle` ou `security/password-manager`) précise la catégorie.
 
 Les identifiants exacts et les libellés sont dans `L1-general/software_requirements_specification_part1.md` (« Tag taxonomy ») ; le contrôle est porté par `schemas/software.schema.yaml`.
 
@@ -57,11 +59,11 @@ Cela évite de refaire une recherche complète pour chaque catalogue et permet d
 Chaque catalogue a son script `scripts/source_<catalogue>.py` qui crée les fiches YAML dans `data/candidates/` (une fiche par logiciel, `sources:` avec l'URL complète de l'entrée du catalogue). Une fiche déjà présente pour le même logiciel (même dépôt, même site ou même URL de catalogue) est complétée, jamais écrasée.
 
 ```
-python3 scripts/source_fdroid.py --limit 20 --dry-run     # aperçu sans écriture
-python3 scripts/source_fdroid.py                          # toutes les fiches
+python3 scripts/source_fdroid.py --limit 20             # simulation (défaut) : rien n'est écrit
+python3 scripts/source_fdroid.py --apply                 # écrit toutes les fiches
 ```
 
-Options communes : `--limit N`, `--out DOSSIER`, `--dry-run`.
+Options communes : `--limit N`, `--out DOSSIER`, `--apply` (sans lui : simulation, rien n'est écrit), `--show` (affiche le YAML en simulation).
 
 | Script | Accès | État |
 |---|---|---|
@@ -69,7 +71,10 @@ Options communes : `--limit N`, `--out DOSSIER`, `--dry-run`.
 | `source_sill.py` | `https://code.gouv.fr/sill/api/sill.json` | testé |
 | `source_framalibre.py` | sitemap + pages des notices | testé (`--delay` entre pages) |
 | `source_wikidata.py` | SPARQL | testé (lent : plusieurs dizaines de secondes par page) |
+| `deduplicate.py` | fusionne les fiches en double de `data/candidates/` (même dépôt, même URL de catalogue, ou même site et même nom) ; `--interactive --apply` examine les cas ambigus un par un | testé sur une copie |
+| `validate.py` | vérifie les fiches (syntaxe YAML, schéma, cohérence, sources, références) via `scripts/validators/` ; `--profile validated` pour le niveau strict ; `--interactive --apply` complète les valeurs manquantes avec des suggestions (dont les fiches liées « à examiner » de `deduplicate.py`) | testé |
+| `enrich.py` | lance l'agent IA `enricher` (`agents/enricher.md`, skill `skills/libresoftindex-enrich`) via `opencode run` : il cherche sur le web les champs manquants (description, site, dépôt, licence, tags) et chaque valeur doit citer sa source et une preuve ; le script contrôle puis, avec `--apply`, écrit | testé sur 2 fiches (copie) |
 | `source_openhub.py` | API XML, clé `OPENHUB_API_KEY` | non testé : accès bloqué sans clé |
-| `source_alternativeto.py` | pages, liste de `--slug` fournie | non testé : accès bloqué (anti-bot) |
+| `source_alternativeto.py` | pages enregistrées depuis votre navigateur (`--html-dir`), ou `--slug`/`--browse` | non testé sur le vrai site : accès automatisé bloqué (anti-bot), non contourné |
 
 Les champs inconnus restent vides et sont listés dans `review.notes`. Les scripts ne contournent aucune protection anti-bot.
