@@ -12,8 +12,20 @@ Profiles: `candidate` (default) only requires tags.type and tags.category, and r
 missing description, website, repository or license as warnings; `validated` requires all of
 them and an OSI-approved license (LSI-GEN-F-005).
 
-The report is read-only. The exit status is 1 when errors are found (--fail-on warning to
-include warnings), so that the script can be used in a check or a hook.
+The full list of problems, sheet by sheet, is written to a log file (--log, default
+data/logs/validate.log); the screen only shows a summary per rule (--show prints everything).
+
+Sorting (--apply, without --interactive): each checked sheet is judged with the `validated` rules
+(whatever --profile says, all validators) and moved out of data/candidates/:
+  - no error                                   -> data/validated/ (review.status becomes validated);
+  - not open source, not a software, or already review.status: rejected
+                                               -> data/rejected/ (review.status: rejected, reason in review.notes);
+  - any other error (something to complete)    -> stays in data/candidates/.
+Without --apply the same sorting is only announced. A sheet already present in the target folder
+is never overwritten.
+
+The exit status is 1 when errors are found (--fail-on warning to include warnings), so that the
+script can be used in a check or a hook.
 
 --interactive --apply walks through the sheets with missing values and asks for each one,
 with suggestions: from the sheet itself (platforms, repository forge...) and from the related
@@ -23,12 +35,14 @@ unless you judged them distinct there. Sheets are rewritten only with --apply.
 
 import itertools
 import sys
+from dataclasses import replace
+from datetime import datetime
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from deduplicate import describe, find_groups, load_decisions
 from lsi_common import (ALLOWED_CATEGORIES, ALLOWED_TYPES, categories_from_keywords, dump_yaml, normalize_license,
-                        repo_catalog, source_entry, today, base_parser)
+                        repo_catalog, source_entry, today, base_parser, ROOT)
 from validators import ERROR, WARNING, Context, Issue
 from validators import references, schema, semantic, sources, yaml_syntax
 from validators.semantic import EXPECTED_FIELDS, get, is_url
@@ -91,6 +105,73 @@ def report(issues, checked, args):
           f"{len(warnings)} avertissements ({flagged(warnings)} fiches).")
     clean = checked - flagged(issues)
     print(f"{clean} fiches sans aucun problème.")
+
+
+# --------------------------------------------------------------------------- sorting and log
+
+REJECT_CODES = {"semantic.not-open-source": "licence non open source", "semantic.not-software": "le dépôt n'est pas un logiciel"}
+
+
+def decide_sorting(paths, ctx, strict_issues):
+    """path -> (decision, reasons): "validated", "rejected" or "candidate" (stays), by the `validated` rules."""
+    errors = defaultdict(list)
+    for issue in strict_issues:
+        if issue.severity == ERROR:
+            errors[issue.path].append(issue)
+    decisions = {}
+    for path in paths:
+        sheet = ctx.index.get(path)
+        if sheet is None:
+            decisions[path] = ("candidate", ["fichier illisible"])
+            continue
+        rejection = [REJECT_CODES[i.code] for i in errors[path] if i.code in REJECT_CODES]
+        if (sheet.get("review") or {}).get("status") == "rejected":
+            rejection.append("déjà marquée rejected")
+        if rejection:
+            decisions[path] = ("rejected", rejection)
+        elif errors[path]:
+            decisions[path] = ("candidate", sorted({i.code for i in errors[path]}))
+        else:
+            decisions[path] = ("validated", [])
+    return decisions
+
+
+def move_sheet(path, sheet, decision, reasons, directory):
+    """Write the sheet with its new review status into `directory` and remove it from candidates/."""
+    target = directory / path.name
+    if target.exists():
+        return f"{target} existe déjà : fiche laissée dans candidates/"
+    review = sheet.setdefault("review", {})
+    if decision == "validated":
+        review["status"] = "validated"
+        review.setdefault("notes", []).append(f"validée par validate.py le {today()} (profil validated : aucune erreur)")
+    else:
+        review["status"] = "rejected"
+        review.setdefault("notes", []).append(f"rejetée par validate.py le {today()} : {', '.join(dict.fromkeys(reasons))}")
+    directory.mkdir(parents=True, exist_ok=True)
+    target.write_text(dump_yaml(ordered(sheet)), encoding="utf-8")
+    path.unlink()
+    return None
+
+
+def write_log(log_path, issues, checked, args, decisions):
+    """Complete log: every problem of every sheet, then the sorting decisions."""
+    by_file = defaultdict(list)
+    for issue in issues:
+        by_file[issue.path.name].append(issue)
+    counts = Counter(i.severity for i in issues)
+    lines = [f"validate.py — {datetime.now().isoformat(timespec='seconds')}",
+             f"dossier : {args.out}   profil : {args.profile}   fiches vérifiées : {checked}",
+             f"{counts[ERROR]} erreurs, {counts[WARNING]} avertissements sur {len(by_file)} fiches", "",
+             "== Problèmes par fiche (fichier ; niveau ; règle ; message) =="]
+    for name in sorted(by_file):
+        for issue in sorted(by_file[name], key=lambda i: (i.severity != ERROR, i.code)):
+            lines.append(f"{name}\t{issue.severity}\t{issue.code}\t{issue.message}")
+    if decisions:
+        lines += ["", "== Tri (fichier ; décision ; raisons) =="]
+        lines += [f"{p.name}\t{d}\t{'; '.join(r)}" for p, (d, r) in sorted(decisions.items(), key=lambda kv: kv[0].name)]
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- interactive completion
@@ -260,6 +341,13 @@ def main():
     parser.add_argument("--delay", type=float, default=1.0, help="pause entre deux tests d'URL, en secondes")
     parser.add_argument("--interactive", action="store_true", help="complète les valeurs manquantes (nécessite --apply)")
     parser.add_argument("--decisions", type=Path, help="fichier des paires jugées distinctes par deduplicate.py")
+    parser.add_argument("--log", type=Path, default=ROOT / "data" / "logs" / "validate.log",
+                        help="journal complet des problèmes (défaut : data/logs/validate.log)")
+    parser.add_argument("--no-log", action="store_true", help="n'écrit pas de journal")
+    parser.apply_message = lambda a: (
+        f"les fiches de {a.out} seront COMPLÉTÉES sur place (mode interactif)." if a.interactive else
+        f"les fiches sans erreur seront DÉPLACÉES vers {a.out.parent / 'validated'}, les fiches rejetables vers "
+        f"{a.out.parent / 'rejected'} (retirées de {a.out}).")
     args = parser.parse_args()
     if args.interactive and not args.apply:
         sys.exit("--interactive modifie les fiches : ajouter --apply.")
@@ -271,19 +359,59 @@ def main():
         sys.exit(f"Validateur inconnu : {', '.join(sorted(unknown))}")
 
     ctx = Context(profile=args.profile, check_urls=args.check_urls, delay=args.delay)
-    paths, issues = load_all(args.out, ctx, set(args.files))
+    paths, load_issues = load_all(args.out, ctx, set(args.files))
     if args.files and not paths:
         sys.exit("Aucun des fichiers demandés n'existe dans " + str(args.out))
     if args.limit:
         paths = paths[:args.limit]
-    issues = [i for i in issues if i.path in paths] + run_validators(paths, ctx, selected)
+    load_issues = [i for i in load_issues if i.path in paths]
+    issues = load_issues + run_validators(paths, ctx, selected)
+
+    # sorting is judged with all the validators and the strict profile, whatever the report shows
+    decisions = {}
+    if selected == set(VALIDATORS) and not args.interactive and args.out.name not in ("validated", "rejected"):
+        if args.profile == "validated":
+            strict = issues
+        else:
+            strict = load_issues + run_validators(paths, replace(ctx, profile="validated"), set(VALIDATORS))
+        decisions = decide_sorting(paths, ctx, strict)
 
     report(issues, len(paths), args)
+    if not args.no_log:
+        write_log(args.log, issues, len(paths), args, decisions)
+        print(f"Journal complet : {args.log}")
     if args.interactive:
         interactive(issues, ctx, args)
         return
+    if decisions:
+        sort_summary(decisions, ctx, args)
     levels = {ERROR} if args.fail_on == "error" else {ERROR, WARNING}
     sys.exit(1 if any(i.severity in levels for i in issues) else 0)
+
+
+def sort_summary(decisions, ctx, args):
+    """Announce (or, with --apply, do) the move of validated and rejected sheets."""
+    counts = Counter(d for d, _ in decisions.values())
+    print(f"\nTri : {counts['validated']} fiches prêtes pour validated/, {counts['rejected']} à rejeter vers rejected/, "
+          f"{counts['candidate']} restent dans candidates/ (erreurs à corriger).")
+    for decision in ("validated", "rejected"):
+        for path in [p for p, (d, _) in decisions.items() if d == decision][:args.max_report + 1]:
+            print(f"  {decision:<9} {path.name} {'; '.join(decisions[path][1])}")
+    if not args.apply:
+        print("Rien n'a été déplacé ; relancer avec --apply pour déplacer les fiches (le détail est dans le journal).")
+        return
+    targets = {"validated": args.out.parent / "validated", "rejected": args.out.parent / "rejected"}
+    moved, skipped = Counter(), []
+    for path, (decision, reasons) in decisions.items():
+        if decision in targets:
+            problem = move_sheet(path, ctx.index[path], decision, reasons, targets[decision])
+            if problem:
+                skipped.append(problem)
+            else:
+                moved[decision] += 1
+    print(f"Déplacées : {moved['validated']} vers {targets['validated']}, {moved['rejected']} vers {targets['rejected']}.")
+    for problem in skipped[:10]:
+        print(f"  ! {problem}")
 
 
 if __name__ == "__main__":

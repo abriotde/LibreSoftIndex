@@ -79,7 +79,7 @@ Out of scope:
 | LSI-GEN-C-002 | Neutrality: the index must not favor any publisher, platform or catalog; eligibility is based on the open-source license only. | README "(Independent)" |
 | LSI-GEN-C-003 | International scope: no geographic or language restriction on referenced software. | README "(International)" |
 | LSI-GEN-C-004 | Indexed software must be distributed under a license recognized as open source; the index imposes no single license on referenced projects. | README scope ("indépendamment de leur licence") |
-| LSI-GEN-C-005 | No automatic publication: enrichment sheets remain under review in data/candidates/ and are published only after explicit review. | Collector skill, step 10 |
+| LSI-GEN-C-005 | No automatic publication: enrichment sheets remain under review in data/candidates/ and are moved to data/validated/ or data/rejected/ only by an explicit action (validate.py --apply) or after explicit review. | Collector skill, step 10 |
 
 
 ## Implementation environment (C-001: language recorded here only)

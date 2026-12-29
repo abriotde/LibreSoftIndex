@@ -497,12 +497,18 @@ def load_cached_json(url, name, refresh=False):
 # --------------------------------------------------------------------------- CLI
 
 class _Parser(argparse.ArgumentParser):
-    """Prints the simulation/apply banner as soon as the arguments are read."""
+    """Prints the simulation/apply banner as soon as the arguments are read.
+
+    A script whose --apply does something other than writing into --out sets `apply_message`
+    (a function of the parsed arguments) to say what really happens."""
+
+    apply_message = None
 
     def parse_args(self, *args, **kwargs):
         parsed = super().parse_args(*args, **kwargs)
         if parsed.apply:
-            print(f"/!\\ ATTENTION : --apply activé, les fiches seront ÉCRITES dans {parsed.out}", file=sys.stderr)
+            text = self.apply_message(parsed) if self.apply_message else f"les fiches seront ÉCRITES dans {parsed.out}"
+            print(f"/!\\ ATTENTION : --apply activé, {text}", file=sys.stderr)
         else:
             print("Mode simulation : rien ne sera écrit. Ajouter l'option --apply pour appliquer les changements.")
         return parsed
